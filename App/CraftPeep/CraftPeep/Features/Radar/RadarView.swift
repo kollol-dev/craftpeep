@@ -111,10 +111,11 @@ struct RepositoryDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.block) {
                 VStack(alignment: .leading, spacing: Spacing.row) {
-                    HStack(spacing: Spacing.row) {
+                    FlowLayout(spacing: 6, lineSpacing: 6) {
                         ForEach(([repository.language].compactMap { $0 } + repository.topics).prefix(8), id: \.self) { tag in
                             Text(tag)
                                 .font(.caption)
+                                .lineLimit(1)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .overlay(Capsule().strokeBorder(.quaternary))
@@ -129,7 +130,7 @@ struct RepositoryDetailView: View {
                     }
                 }
 
-                HStack(spacing: Spacing.row) {
+                FlowLayout(spacing: Spacing.row, lineSpacing: Spacing.row) {
                     Button("Open on GitHub") { AppModel.openWebLink(repository.url) }
                         .buttonStyle(.borderedProminent)
                     if model.isFollowingReleases(of: repository) {

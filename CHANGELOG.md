@@ -2,6 +2,26 @@
 
 Significant changes, newest first.
 
+## 0.3.3 — 5 December 2026
+
+### Added
+
+- The App Usage widget graphs CraftPeep's memory over the last hour, with the lowest and highest readings. Widgets can now draw charts (line, area, sparkline or columns).
+
+### Fixed
+
+- The main window works at any size from 680 × 480. Below about 900 points wide the sidebar steps aside on its own and comes back when there is room; each column keeps a usable minimum, so the story pane is no longer squeezed to a sliver.
+- Repository tags in Developer Radar wrapped their own text into tall capsules in a narrow pane; tags, buttons and the Developing topics on Overview now flow onto new lines instead.
+- The Settings button at the bottom of the sidebar is drawn on an opaque bar, so sidebar rows no longer show through it.
+- Cards fill the width of their column.
+
+## 0.3.2 — 5 December 2026
+
+### Changed
+
+- A new app icon, the CraftPeep "C" with an eye, and a matching menu bar icon.
+- Stories without a picture show CraftPeep's own artwork, with the source and kind of story in a corner, instead of a coloured pattern.
+
 ## 0.3.1 — 5 December 2026
 
 ### Added

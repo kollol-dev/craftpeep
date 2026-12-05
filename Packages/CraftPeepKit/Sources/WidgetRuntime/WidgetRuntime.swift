@@ -43,8 +43,11 @@ public struct WidgetUsage: Sendable, Equatable {
     public var pictureCache: Int
     public var pictureCacheLimit: Int
     public var database: Int?
+    /// Memory readings in bytes, oldest first, one a minute.
+    public var memoryHistory: [Int]
 
-    public init(memory: Int?, picturesInMemory: Int, pictureCache: Int, pictureCacheLimit: Int, database: Int?) {
+    public init(memory: Int?, picturesInMemory: Int, pictureCache: Int, pictureCacheLimit: Int, database: Int?, memoryHistory: [Int] = []) {
+        self.memoryHistory = memoryHistory
         self.memory = memory
         self.picturesInMemory = picturesInMemory
         self.pictureCache = pictureCache
@@ -380,8 +383,21 @@ public enum WidgetRuntime {
             "pictureCache": bytes(usage.pictureCache), "pictureCacheText": text(usage.pictureCache),
             "pictureCacheLimitText": text(usage.pictureCacheLimit),
             "pictureCachePercent": .number((min(share, 1) * 100).rounded()),
-            "database": bytes(usage.database), "databaseText": text(usage.database)
+            "database": bytes(usage.database), "databaseText": text(usage.database),
+            // In megabytes, for a chart; with the range and span in words beside it.
+            "memoryHistory": .array(usage.memoryHistory.map { .number((Double($0) / 1_048_576 * 10).rounded() / 10) }),
+            "memoryLowText": text(usage.memoryHistory.min()),
+            "memoryHighText": text(usage.memoryHistory.max()),
+            "historyText": .string(historyText(minutes: usage.memoryHistory.count))
         ])
+    }
+
+    static func historyText(minutes: Int) -> String {
+        switch minutes {
+        case ..<2: "measuring"
+        case 60...: "1 hour"
+        default: "\(minutes) min"
+        }
     }
 
     static func pictureReference(_ story: ClusterSummary) -> String { "picture:\(story.id)" }

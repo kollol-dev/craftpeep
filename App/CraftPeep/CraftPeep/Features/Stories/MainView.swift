@@ -15,6 +15,9 @@ struct MainView: View {
     @AppStorage("sidebar.sourcesExpanded") private var sourcesExpanded = true
     /// Open folders, one name per line.
     @AppStorage("sidebar.expandedFolders") private var expandedFolders = ""
+    @State private var columns = NavigationSplitViewVisibility.all
+    /// True while the sidebar is hidden because the window is too narrow, not because the user hid it.
+    @State private var sidebarHiddenForWidth = false
     @State private var renamingFolder: String?
     @State private var folderName = ""
     @State private var renamingSource: Source?
@@ -86,8 +89,11 @@ struct MainView: View {
         )
     }
 
+    /// Below this width the three columns cannot all keep their minimum, so the sidebar steps aside.
+    private static let threeColumnWidth: CGFloat = 900
+
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(selection: sidebarSelection) {
                 ForEach(SidebarSection.main) { section in
                     Label(section.title, systemImage: section.symbol)
@@ -126,7 +132,7 @@ struct MainView: View {
                     ForEach(enabledSources.filter { $0.folder == nil }) { sourceRow($0) }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 300)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 HStack {
                     SettingsLink {
@@ -138,6 +144,9 @@ struct MainView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
+                // Opaque, with a line above, so sidebar rows scrolling underneath never show through.
+                .background(.bar)
+                .overlay(alignment: .top) { Divider() }
             }
             .alert("Rename Folder", isPresented: Binding(get: { renamingFolder != nil }, set: { if !$0 { renamingFolder = nil } })) {
                 TextField("Folder name", text: $folderName)
@@ -163,21 +172,37 @@ struct MainView: View {
                     StoryListView(model: model)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 360, ideal: 460)
+            .navigationSplitViewColumnWidth(min: 300, ideal: 560, max: 760)
         } detail: {
-            if model.section == .radar {
-                if let repository = model.selectedRepository {
-                    RepositoryDetailView(item: repository, model: model)
+            Group {
+                if model.section == .radar {
+                    if let repository = model.selectedRepository {
+                        RepositoryDetailView(item: repository, model: model)
+                    } else {
+                        ContentUnavailableView("No repository selected", systemImage: "chevron.left.forwardslash.chevron.right", description: Text("Choose a repository to see how fast it is growing and follow its releases."))
+                    }
+                } else if model.showingBriefing, let briefing = model.briefing {
+                    BriefingView(briefing: briefing, model: model)
+                } else if let item = model.selectedItem {
+                    StoryDetailView(item: item, model: model)
                 } else {
-                    ContentUnavailableView("No repository selected", systemImage: "chevron.left.forwardslash.chevron.right", description: Text("Choose a repository to see how fast it is growing and follow its releases."))
+                    ContentUnavailableView("No story selected", systemImage: "doc.text", description: Text("Choose a story to see every source reporting it."))
                 }
-            } else if model.showingBriefing, let briefing = model.briefing {
-                BriefingView(briefing: briefing, model: model)
-            } else if let item = model.selectedItem {
-                StoryDetailView(item: item, model: model)
-            } else {
-                ContentUnavailableView("No story selected", systemImage: "doc.text", description: Text("Choose a story to see every source reporting it."))
             }
+            .navigationSplitViewColumnWidth(min: 340, ideal: 520)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+            if width < Self.threeColumnWidth, columns == .all {
+                sidebarHiddenForWidth = true
+                withAnimation { columns = .doubleColumn }
+            } else if width >= Self.threeColumnWidth + 60, sidebarHiddenForWidth {
+                sidebarHiddenForWidth = false
+                withAnimation { columns = .all }
+            }
+        }
+        .onChange(of: columns) { _, visibility in
+            // The user showing the sidebar themselves wins over the automatic hiding.
+            if visibility == .all { sidebarHiddenForWidth = false }
         }
         .searchable(text: $model.searchText, prompt: "Search \(model.listTitle)")
         .task(id: model.searchText) {
@@ -425,8 +450,7 @@ struct DigestView: View {
                     .foregroundStyle(.secondary)
             }
             if !topics.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                FlowLayout(spacing: 6, lineSpacing: 6) {
                     Text("Developing:").foregroundStyle(.secondary)
                     ForEach(topics) { topic in
                         Button {
@@ -444,7 +468,6 @@ struct DigestView: View {
                         .foregroundStyle(.orange)
                         .help("\(topic.recentCount) stories from \(topic.reporterCount) sources in two days, about \(Int(topic.surge.rounded()))× the usual. Click to list them.")
                     }
-                }
                 }
                 .padding(.top, 2)
             }

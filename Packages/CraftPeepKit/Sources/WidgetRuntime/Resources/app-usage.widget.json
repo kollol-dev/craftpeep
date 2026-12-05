@@ -3,8 +3,8 @@
   "id": "com.craftpeep.app-usage",
   "name": "App Usage",
   "symbol": "gauge.with.dots.needle.33percent",
-  "description": "How much memory and disk CraftPeep is using, with buttons to free memory and clear downloaded pictures.",
-  "version": "1.0.0",
+  "description": "How much memory and disk CraftPeep is using, with a graph of memory over the last hour and buttons to free memory and clear downloaded pictures.",
+  "version": "1.1.0",
   "sizes": [
     "small",
     "medium",
@@ -20,7 +20,7 @@
     "small": {
       "type": "vstack",
       "padding": 14,
-      "spacing": 12,
+      "spacing": 10,
       "align": "leading",
       "children": [
         {
@@ -51,31 +51,11 @@
           ]
         },
         {
-          "type": "hstack",
-          "spacing": 8,
-          "children": [
-            {
-              "type": "icon",
-              "symbol": "internaldrive",
-              "color": "#0A84FF",
-              "width": 20
-            },
-            {
-              "type": "text",
-              "text": "Picture cache",
-              "color": "secondary",
-              "lines": 1
-            },
-            {
-              "type": "spacer"
-            },
-            {
-              "type": "text",
-              "text": "{{ data.usage.pictureCacheText }}",
-              "weight": "medium",
-              "lines": 1
-            }
-          ]
+          "type": "chart",
+          "kind": "sparkline",
+          "series": "{{ data.usage.memoryHistory }}",
+          "height": 34,
+          "color": "#5E5CE6"
         },
         {
           "type": "hstack",
@@ -134,6 +114,43 @@
               "text": "{{ data.usage.memoryText }}",
               "weight": "medium",
               "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "spacing": 4,
+          "align": "leading",
+          "children": [
+            {
+              "type": "chart",
+              "kind": "area",
+              "series": "{{ data.usage.memoryHistory }}",
+              "height": 64,
+              "color": "#5E5CE6"
+            },
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Memory · {{ data.usage.historyText }}",
+                  "size": "caption",
+                  "color": "secondary",
+                  "lines": 1
+                },
+                {
+                  "type": "spacer"
+                },
+                {
+                  "type": "text",
+                  "text": "{{ data.usage.memoryLowText }} – {{ data.usage.memoryHighText }}",
+                  "size": "caption",
+                  "color": "secondary",
+                  "lines": 1
+                }
+              ]
             }
           ]
         },
@@ -278,6 +295,43 @@
               "text": "{{ data.usage.memoryText }}",
               "weight": "medium",
               "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "vstack",
+          "spacing": 4,
+          "align": "leading",
+          "children": [
+            {
+              "type": "chart",
+              "kind": "area",
+              "series": "{{ data.usage.memoryHistory }}",
+              "height": 130,
+              "color": "#5E5CE6"
+            },
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "Memory · {{ data.usage.historyText }}",
+                  "size": "caption",
+                  "color": "secondary",
+                  "lines": 1
+                },
+                {
+                  "type": "spacer"
+                },
+                {
+                  "type": "text",
+                  "text": "{{ data.usage.memoryLowText }} – {{ data.usage.memoryHighText }}",
+                  "size": "caption",
+                  "color": "secondary",
+                  "lines": 1
+                }
+              ]
             }
           ]
         },

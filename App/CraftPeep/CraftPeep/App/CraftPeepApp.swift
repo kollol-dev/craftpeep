@@ -14,7 +14,7 @@ struct CraftPeepApp: App {
         Window("CraftPeep", id: "main") {
             MainView(model: model)
                 .environment(\.imageStore, model.images)
-                .frame(minWidth: 900, minHeight: 520)
+                .frame(minWidth: 680, minHeight: 480)
                 .modifier(CapturesWindowOpener(model: model))
         }
         .defaultSize(width: 1180, height: 760)

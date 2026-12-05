@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 import WidgetSpec
 
@@ -90,6 +91,8 @@ private struct NodeView: View {
                    spacing: node.spacing.map { CGFloat($0) }) { rowChildren }
         case .zstack:
             ZStack(alignment: frameAlignment) { children }
+        case .chart:
+            ChartNodeView(node: node, accent: accent)
         case .spacer:
             // Takes only what the text beside it does not need, so labels are not cut short for empty space.
             Spacer(minLength: 6)
@@ -206,5 +209,64 @@ extension RenderColor {
         case .negative: AnyShapeStyle(Color.red)
         case .rgb(let red, let green, let blue): AnyShapeStyle(Color(red: red, green: green, blue: blue))
         }
+    }
+}
+
+/// A small chart of one series, oldest value first. No axes: a widget shows the figures it needs as text.
+private struct ChartNodeView: View {
+    let node: RenderNode
+    let accent: Color
+
+    private var tint: Color {
+        switch node.color {
+        case .positive: .green
+        case .negative: .red
+        case .secondary: .secondary
+        case .primary: .primary
+        case .accent, nil: accent
+        case .rgb(let red, let green, let blue): Color(red: red, green: green, blue: blue)
+        }
+    }
+
+    private var points: [(index: Int, value: Double)] {
+        node.series.enumerated().map { ($0.offset, $0.element) }
+    }
+
+    /// The vertical range, padded so a nearly flat line does not fill the chart edge to edge.
+    private var range: ClosedRange<Double> {
+        let low = node.series.min() ?? 0
+        let high = node.series.max() ?? 1
+        let pad = max((high - low) * 0.15, abs(high) * 0.02, 0.5)
+        return (node.chartStyle == .columns ? min(low, 0) : low - pad)...(high + pad)
+    }
+
+    var body: some View {
+        Chart(points, id: \.index) { point in
+            switch node.chartStyle {
+            case .columns:
+                BarMark(x: .value("Reading", point.index), y: .value("Value", point.value))
+                    .foregroundStyle(tint.gradient)
+            case .area:
+                AreaMark(x: .value("Reading", point.index), yStart: .value("Base", range.lowerBound), yEnd: .value("Value", point.value))
+                    .foregroundStyle(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Reading", point.index), y: .value("Value", point.value))
+                    .foregroundStyle(tint)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .interpolationMethod(.monotone)
+            case .line, .sparkline:
+                LineMark(x: .value("Reading", point.index), y: .value("Value", point.value))
+                    .foregroundStyle(tint)
+                    .lineStyle(StrokeStyle(lineWidth: node.chartStyle == .sparkline ? 1.5 : 2, lineCap: .round))
+                    .interpolationMethod(.monotone)
+            }
+        }
+        .chartYScale(domain: range)
+        .chartXScale(domain: 0...max(node.series.count - 1, 1))
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartLegend(.hidden)
+        .frame(height: CGFloat(node.height ?? 60))
+        .accessibilityLabel("Chart of \(node.series.count) readings, from \(Int(node.series.first ?? 0)) to \(Int(node.series.last ?? 0))")
     }
 }
