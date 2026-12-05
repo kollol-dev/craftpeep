@@ -1,4 +1,5 @@
 import Domain
+import Intelligence
 import SwiftUI
 
 /// One row in the sidebar: a fixed section or a single source.
@@ -6,6 +7,7 @@ enum SidebarItem: Hashable {
     case section(SidebarSection)
     case source(Int64)
     case folder(String)
+    case topic(String)
 }
 
 struct MainView: View {
@@ -15,6 +17,8 @@ struct MainView: View {
     @AppStorage("sidebar.expandedFolders") private var expandedFolders = ""
     @State private var renamingFolder: String?
     @State private var folderName = ""
+    @State private var renamingSource: Source?
+    @State private var sourceName = ""
 
     private func isExpanded(_ folder: String) -> Binding<Bool> {
         Binding(
@@ -32,6 +36,12 @@ struct MainView: View {
             .lineLimit(1)
             .help(source.failCount > 0 ? "Failing: \(source.lastError ?? "unknown error")" : source.url)
             .tag(SidebarItem.source(source.id))
+            .contextMenu {
+                Button("Rename Source…") {
+                    sourceName = source.name
+                    renamingSource = source
+                }
+            }
     }
 
     private var enabledSources: [Source] {
@@ -54,6 +64,7 @@ struct MainView: View {
                 switch model.section {
                 case .source: model.selectedSourceID.map(SidebarItem.source)
                 case .folder: model.selectedFolder.map(SidebarItem.folder)
+                case .topic: model.selectedTopic.map(SidebarItem.topic)
                 default: .section(model.section)
                 }
             },
@@ -66,6 +77,9 @@ struct MainView: View {
                 case .folder(let name)?:
                     model.selectedFolder = name
                     model.section = .folder
+                case .topic(let label)?:
+                    model.selectedTopic = label
+                    model.section = .topic
                 case nil: break
                 }
             }
@@ -79,6 +93,17 @@ struct MainView: View {
                     Label(section.title, systemImage: section.symbol)
                         .badge(section == .overview ? overviewBadge : nil)
                         .tag(SidebarItem.section(section))
+                }
+                if !model.developingTopics.isEmpty {
+                    Section("Developing") {
+                        ForEach(model.developingTopics) { topic in
+                            Label(topic.label, systemImage: "flame")
+                                .lineLimit(1)
+                                .badge(topic.recentCount)
+                                .help("\(topic.recentCount) stories from \(topic.reporterCount) sources in two days, about \(Int(topic.surge.rounded()))× the usual")
+                                .tag(SidebarItem.topic(topic.label))
+                        }
+                    }
                 }
                 Section("Sources", isExpanded: $sourcesExpanded) {
                     ForEach(model.folders, id: \.self) { folder in
@@ -121,6 +146,14 @@ struct MainView: View {
                     renamingFolder = nil
                 }
                 Button("Cancel", role: .cancel) { renamingFolder = nil }
+            }
+            .alert("Rename Source", isPresented: Binding(get: { renamingSource != nil }, set: { if !$0 { renamingSource = nil } })) {
+                TextField("Source name", text: $sourceName)
+                Button("Rename") {
+                    if let source = renamingSource { Task { await model.renameSource(source, to: sourceName) } }
+                    renamingSource = nil
+                }
+                Button("Cancel", role: .cancel) { renamingSource = nil }
             }
         } content: {
             Group {
@@ -230,7 +263,10 @@ struct StoryListView: View {
         } else {
             List(selection: $model.selection) {
                 if model.section == .overview, model.searchText.isEmpty, let digest = model.digest {
-                    DigestView(digest: digest)
+                    DigestView(digest: digest, topics: model.developingTopics) { topic in
+                        model.selectedTopic = topic.label
+                        model.section = .topic
+                    }
                         .listRowSeparator(.hidden)
                         .selectionDisabled()
                     if model.briefing != nil || model.isAIEnabled {
@@ -354,6 +390,8 @@ struct StoryListView: View {
 /// A plain count of the last day. Says what it is; nothing here is written by a model.
 private struct DigestView: View {
     let digest: DailyDigest
+    var topics: [DevelopingTopic] = []
+    var onTopic: (DevelopingTopic) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
@@ -365,9 +403,32 @@ private struct DigestView: View {
                 Text("Most mentioned: \(digest.mostMentioned.joined(separator: ", "))")
                     .foregroundStyle(.secondary)
             }
+            if !topics.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    Text("Developing:").foregroundStyle(.secondary)
+                    ForEach(topics) { topic in
+                        Button {
+                            onTopic(topic)
+                        } label: {
+                            Label("\(topic.label) · \(topic.recentCount)", systemImage: "flame.fill")
+                                .font(.callout.weight(.medium))
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .buttonStyle(.borderless)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color.orange.opacity(0.15)))
+                        .foregroundStyle(.orange)
+                        .help("\(topic.recentCount) stories from \(topic.reporterCount) sources in two days, about \(Int(topic.surge.rounded()))× the usual. Click to list them.")
+                    }
+                }
+                }
+                .padding(.top, 2)
+            }
         }
         .padding(.vertical, Spacing.row)
-        .accessibilityElement(children: .combine)
     }
 
     private var line: String {

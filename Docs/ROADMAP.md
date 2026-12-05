@@ -290,6 +290,23 @@ Checked: 276 package tests pass; the app migrated the real database to v10 and f
 
 Not checked by operating the app: the sidebar folders and the widget's view menu (snapshot mode leaves sidebar chrome blank and cannot click), and the Sources tab of Settings.
 
+### 0.2.0: never miss big stories — complete (5 December 2026)
+
+Prompted by the December encryption scare: the store held BBC, Guardian, Wired, Verge, Register and MIT Technology Review coverage, split across 32 stories of at most two sources each, so nothing ranked or alerted.
+
+- [x] Google News publisher suffixes: read RSS `<source>`, strip it from headlines, count each publisher separately (schema v12). Labelled fixture: precision 1.00, recall 0.74, zero wrong merges
+- [x] Developing topics (rules only): sidebar group, Overview header, included once in alerts. Against the owner's store: Encryption on 4 December (8 stories, 7 sources, 5×); on 5 December Encryption, Chip, Jensen Huang, DoorDash, Hack; none on 3 December, 30 November or 25 November
+- [x] Security folder (seven feeds), Hugging Face trending models, Google Trends filtered to technology, Techmeme, Lobsters; OpenRouter and LMArena left out (DATA_SOURCES.md)
+- [x] Daily update notification; rename a source from the sidebar; MIT licence
+
+Not checked by operating the app: the sidebar's Developing group and rename (snapshot mode leaves the sidebar blank), and that notifications appear (they need the owner to allow them once).
+
+### 0.3.0: images, cards and widgets — planned
+
+- [ ] Feed-provided images only (no article page fetching), cached and size-capped, switchable off; a Cards layout
+- [ ] Scrollable widgets with lazy loading; show on this display or all displays, on every Space
+- [ ] New widgets (Developing topics, New models, Search trends, Top story, Read Later) and more options
+
 ### M7 Desktop experience
 
 - [ ] Multi-display placement, saved layouts, always-on-top, stacks if still wanted

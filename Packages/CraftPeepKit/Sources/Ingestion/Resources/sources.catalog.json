@@ -1,7 +1,11 @@
 {
-  "verified": "2026-11-10",
+  "verified": "2026-12-05",
   "sources": [
     {"kind": "hackernews", "name": "Hacker News", "url": "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=60", "siteURL": "https://news.ycombinator.com", "tier": "community", "topics": ["tech", "dev"], "refreshSeconds": 900, "folder": "Community"},
+    {"kind": "huggingface", "name": "Hugging Face trending models", "url": "https://huggingface.co/api/models?sort=trendingScore&direction=-1&limit=40", "siteURL": "https://huggingface.co/models", "tier": "community", "topics": ["ai"], "refreshSeconds": 10800, "folder": "AI Models"},
+    {"kind": "googletrends", "name": "Google Trends (UK, technology)", "url": "https://trends.google.com/trending/rss?geo=GB", "siteURL": "https://trends.google.com/trending?geo=GB", "tier": "community", "topics": ["tech"], "refreshSeconds": 3600, "folder": "Trends"},
+    {"kind": "rss", "name": "Techmeme", "url": "https://www.techmeme.com/feed.xml", "siteURL": "https://www.techmeme.com", "tier": "community", "topics": ["tech"], "refreshSeconds": 1800, "folder": "Trends"},
+    {"kind": "rss", "name": "Lobsters", "url": "https://lobste.rs/rss", "siteURL": "https://lobste.rs", "tier": "community", "topics": ["dev"], "refreshSeconds": 1800, "folder": "Community"},
     {"kind": "rss", "name": "TechCrunch", "url": "https://techcrunch.com/feed/", "siteURL": "https://techcrunch.com", "tier": "reporting", "topics": ["tech", "business"], "refreshSeconds": 1800, "folder": "Tech News"},
     {"kind": "rss", "name": "The Verge", "url": "https://www.theverge.com/rss/index.xml", "siteURL": "https://www.theverge.com", "tier": "reporting", "topics": ["tech"], "refreshSeconds": 1800, "folder": "Tech News"},
     {"kind": "rss", "name": "Ars Technica", "url": "https://feeds.arstechnica.com/arstechnica/index", "siteURL": "https://arstechnica.com", "tier": "reporting", "topics": ["tech"], "refreshSeconds": 1800, "folder": "Tech News"},
@@ -34,6 +38,13 @@
     {"kind": "rss", "name": "Rust Blog", "url": "https://blog.rust-lang.org/feed.xml", "siteURL": "https://blog.rust-lang.org", "tier": "official", "topics": ["dev"], "refreshSeconds": 3600, "folder": "Developer"},
     {"kind": "rss", "name": "Go Blog", "url": "https://go.dev/blog/feed.atom", "siteURL": "https://go.dev/blog", "tier": "official", "topics": ["dev"], "refreshSeconds": 3600, "folder": "Developer"},
     {"kind": "rss", "name": "WebKit", "url": "https://webkit.org/feed/", "siteURL": "https://webkit.org", "tier": "official", "topics": ["dev"], "refreshSeconds": 3600, "folder": "Developer"},
+    {"kind": "rss", "name": "BleepingComputer", "url": "https://www.bleepingcomputer.com/feed/", "siteURL": "https://www.bleepingcomputer.com", "tier": "reporting", "topics": ["security", "tech"], "refreshSeconds": 1800, "folder": "Security"},
+    {"kind": "rss", "name": "Krebs on Security", "url": "https://krebsonsecurity.com/feed/", "siteURL": "https://krebsonsecurity.com", "tier": "analysis", "topics": ["security"], "refreshSeconds": 3600, "folder": "Security"},
+    {"kind": "rss", "name": "Schneier on Security", "url": "https://www.schneier.com/feed/atom/", "siteURL": "https://www.schneier.com", "tier": "analysis", "topics": ["security"], "refreshSeconds": 3600, "folder": "Security"},
+    {"kind": "rss", "name": "The Hacker News", "url": "https://feeds.feedburner.com/TheHackersNews", "siteURL": "https://thehackernews.com", "tier": "reporting", "topics": ["security"], "refreshSeconds": 1800, "folder": "Security"},
+    {"kind": "rss", "name": "SecurityWeek", "url": "https://www.securityweek.com/feed/", "siteURL": "https://www.securityweek.com", "tier": "reporting", "topics": ["security"], "refreshSeconds": 1800, "folder": "Security"},
+    {"kind": "rss", "name": "Dark Reading", "url": "https://www.darkreading.com/rss.xml", "siteURL": "https://www.darkreading.com", "tier": "reporting", "topics": ["security"], "refreshSeconds": 1800, "folder": "Security"},
+    {"kind": "rss", "name": "The Record", "url": "https://therecord.media/feed", "siteURL": "https://therecord.media", "tier": "reporting", "topics": ["security"], "refreshSeconds": 1800, "folder": "Security"},
     {"kind": "rss", "name": "Stratechery", "url": "https://stratechery.com/feed/", "siteURL": "https://stratechery.com", "tier": "analysis", "topics": ["business", "tech"], "refreshSeconds": 3600, "folder": "Analysis"}
   ]
 }

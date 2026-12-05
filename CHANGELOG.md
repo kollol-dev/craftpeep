@@ -1,11 +1,26 @@
 # Changelog
 
-Significant changes, newest first. Nothing has been released yet.
+Significant changes, newest first.
 
-## 0.1.0
-First pre-alpha release with MVP features
+## 0.2.0 — 5 December 2026
 
-## Unreleased
+### Added
+
+- Developing topics. When a subject suddenly appears in many separate stories (an encryption scare, a chief executive under investigation), CraftPeep groups them under one topic in the sidebar and at the top of Overview, and includes it in alerts once. Rules only. On this release's test data it found the December encryption scare on 4 December, when no single story had more than two sources.
+- A daily update notification (Settings → Alerts): the five most important unread stories of the last day at a time you choose, whatever the news.
+- Security sources in a Security folder: BleepingComputer, Krebs on Security, Schneier on Security, The Hacker News, SecurityWeek, Dark Reading and The Record.
+- New AI models: trending new models from the Hugging Face Hub, without quantised copies and personal fine-tunes, in an AI Models folder.
+- Trends: Techmeme, Lobsters, and Google Trends' UK "Trending now" searches kept only when they are about technology (most days none are).
+- Rename a source from the sidebar (right-click → Rename Source…).
+- MIT licence.
+
+### Fixed
+
+- Google News search feeds split one news event into many stories, one per publisher, because every headline ended in " - Publisher". The publisher named in the feed is now read, taken off the headline and counted as its own source. Schema v12.
+
+## 0.1.0 — 21 November 2026
+
+First pre-alpha release.
 
 ### Added
 

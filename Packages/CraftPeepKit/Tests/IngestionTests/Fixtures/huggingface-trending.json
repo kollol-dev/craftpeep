@@ -1,0 +1,8 @@
+[
+  {"_id": "a1", "id": "northwind/Orion-3-35B", "createdAt": "2026-12-03T09:15:00.000Z", "likes": 4872, "downloads": 120345, "pipeline_tag": "image-text-to-text", "private": false, "trendingScore": 4378},
+  {"_id": "a2", "id": "quantco/Orion-3-35B-GGUF", "createdAt": "2026-12-03T12:00:00.000Z", "likes": 1663, "pipeline_tag": "image-text-to-text", "private": false},
+  {"_id": "a3", "id": "someone/Orion-3-tweet-v5", "createdAt": "2026-12-04T10:00:00.000Z", "likes": 406, "private": false},
+  {"_id": "a4", "id": "tessera/Granite-Doc-2B", "createdAt": "2026-11-23T08:00:00Z", "likes": 526, "pipeline_tag": "text-generation", "private": false},
+  {"_id": "a5", "id": "smalllab/Tiny-1B", "createdAt": "2026-12-01T08:00:00Z", "likes": 12, "pipeline_tag": "text-generation", "private": false},
+  {"_id": "a6", "id": "noslash", "likes": 900, "pipeline_tag": "text-generation"}
+]

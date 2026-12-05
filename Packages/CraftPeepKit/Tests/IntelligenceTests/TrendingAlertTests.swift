@@ -107,6 +107,29 @@ import Testing
         #expect(AlertMessage(stories: []) == nil)
     }
 
+    @Test func theDailyUpdateListsWhateverIsTopAndUsesUpNothing() throws {
+        let update = try #require(AlertMessage.dailyUpdate(stories: [story(1, "Orion 3 ships", publications: 1)], now: now))
+        #expect(update.title == "Your tech update")
+        #expect(update.body == "Orion 3 ships — Wire")
+        #expect(update.clusterIDs.isEmpty)
+        #expect(AlertMessage.dailyUpdate(stories: [], now: now) == nil)
+    }
+
+    @Test func developingTopicsLeadAndCanStandAlone() throws {
+        let topic = DevelopingTopic(label: "Encryption", terms: ["encrypt"], clusterIDs: [41, 42], reporterCount: 8,
+                                    recentCount: 18, usualCount: 0.7)
+        let alone = try #require(AlertMessage(stories: [], topics: [topic]))
+        #expect(alone.title == "Developing story")
+        #expect(alone.body == "Developing: Encryption — 18 stories from 8 sources")
+        #expect(alone.clusterID == 41)
+        #expect(alone.clusterIDs.isEmpty)                   // topic stories are not marked as alerted
+
+        let both = try #require(AlertMessage(stories: [story(7, "Orion 3 ships", publications: 5)], topics: [topic]))
+        #expect(both.title == "Trending and developing")
+        #expect(both.body == "• Developing: Encryption — 18 stories from 8 sources\n• Orion 3 ships — 5 publications")
+        #expect(both.clusterID == 7)
+    }
+
     @Test func longHeadlinesAreShortened() throws {
         let message = try #require(AlertMessage(stories: [story(1, String(repeating: "a", count: 300), publications: 3)]))
         #expect(message.body.hasPrefix(String(repeating: "a", count: 119) + "…"))
@@ -146,5 +169,20 @@ import Testing
         #expect(enabled == ["Northwind Blog"])
         try await store.sources.setAlertsEnabled(false, folder: "Labs")
         #expect(try await store.sources.allSources().allSatisfy { !$0.alertsEnabled })
+    }
+}
+
+@Suite struct ClusterIDFilterTests {
+    typealias Store = IntelligenceServiceTests.Store
+
+    @Test func listsOnlyTheNamedStories() async throws {
+        let store = try await Store()
+        try await store.add("Northwind Blog", "Introducing Orion 3", url: "https://northwind.example/orion-3", hoursAgo: 3)
+        try await store.add("Wire", "The quiet death of the headphone jack", url: "https://wire.example/jack", hoursAgo: 1)
+        _ = try await store.service.process()
+        let all = try await store.clusters.summaries(StoryFilter())
+        let jack = try #require(all.first { $0.headline.contains("headphone") })
+        #expect(try await store.clusters.summaries(StoryFilter(clusterIDs: [jack.id])).map(\.id) == [jack.id])
+        #expect(try await store.clusters.summaries(StoryFilter(clusterIDs: [])).isEmpty)
     }
 }

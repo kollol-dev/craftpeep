@@ -26,6 +26,8 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case source
     /// One folder's stories; which folder is `AppModel.selectedFolder`.
     case folder
+    /// A developing topic's stories; which topic is `AppModel.selectedTopic`.
+    case topic
 
     var id: String { rawValue }
 
@@ -41,6 +43,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .saved: "Saved"
         case .source: "Source"
         case .folder: "Folder"
+        case .topic: "Developing"
         }
     }
 
@@ -53,6 +56,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .saved: "bookmark"
         case .source: "dot.radiowaves.up.forward"
         case .folder: "folder"
+        case .topic: "flame"
         }
     }
 }
@@ -147,6 +151,13 @@ final class AppModel {
     }
 
     /// The folder whose stories are listed when `section` is `.folder`.
+    /// Subjects suddenly in many stories, newest detection first. Recomputed after refreshes.
+    private(set) var developingTopics: [DevelopingTopic] = []
+    private var topicsComputedAt: Date?
+    var selectedTopic: String? {
+        didSet { if selectedTopic != oldValue, section == .topic { selection = nil; scheduleReload() } }
+    }
+
     var selectedFolder: String? {
         didSet { if selectedFolder != oldValue, section == .folder { selection = nil; scheduleReload() } }
     }
@@ -156,6 +167,7 @@ final class AppModel {
         switch section {
         case .source: sources.first { $0.id == selectedSourceID }?.name ?? "Source"
         case .folder: selectedFolder ?? "Folder"
+        case .topic: selectedTopic.map { "Developing: \($0)" } ?? "Developing"
         default: section.title
         }
     }
@@ -267,6 +279,7 @@ final class AppModel {
         } catch {
             loadError = "Could not prepare stored stories."
         }
+        await refreshTopics(force: true)
         await reload()
         await refreshAIStatus()
         #if DEBUG
@@ -275,6 +288,7 @@ final class AppModel {
 
         while !Task.isCancelled {
             await refresh(onlyDue: true)
+            await refreshTopics(force: false)
             await refreshRadar()
             await writeBriefingIfDue()
             try? await Task.sleep(for: Self.schedulerTick, tolerance: .seconds(60))
@@ -351,6 +365,11 @@ final class AppModel {
             filter.folder = selectedFolder ?? ""
             ranked = false
             limit = 500
+        case .topic:
+            let topic = developingTopics.first { $0.label == selectedTopic }
+            filter.clusterIDs = Set(topic?.clusterIDs ?? [])
+            ranked = false
+            limit = 300
         }
         if !request.query.isEmpty {
             // Search covers everything stored for the section, newest first.
@@ -391,6 +410,25 @@ final class AppModel {
             loadError = "Could not read stored stories."
         }
         await refreshWidgets()
+    }
+
+    /// Looks for developing topics across the last two weeks of stories. Done at most every 15 minutes,
+    /// since it reads every recent story.
+    func refreshTopics(force: Bool) async {
+        guard let services else { return }
+        let now = Date()
+        if !force, let last = topicsComputedAt, now.timeIntervalSince(last) < 15 * 60 { return }
+        let detector = TopicDetector()
+        guard let recent = try? await services.clusters.summaries(
+            StoryFilter(since: now.addingTimeInterval(-(detector.window + detector.baseline)))
+        ) else { return }
+        let topics = detector.detect(recent.map(TopicDetector.Story.init), now: now)
+        topicsComputedAt = now
+        guard topics != developingTopics else { return }
+        developingTopics = topics
+        if section == .topic, let selectedTopic, !topics.contains(where: { $0.label == selectedTopic }) {
+            section = .overview
+        }
     }
 
     private static func makeDigest(_ stories: [ClusterSummary]) -> DailyDigest? {
@@ -1104,6 +1142,10 @@ final class AppModel {
                AlertPreferences.schedule.isDue(now: Date(), lastRun: AlertPreferences.lastRun, calendar: .current) {
                 _ = await runTrendingAlert(test: false)
             }
+            if AlertPreferences.isDigestEnabled,
+               AlertPreferences.digestSchedule.isDue(now: Date(), lastRun: AlertPreferences.digestLastRun, calendar: .current) {
+                _ = await runDailyUpdate(test: false)
+            }
             try? await Task.sleep(for: Self.alertTick, tolerance: .seconds(10))
         }
     }
@@ -1141,7 +1183,14 @@ final class AppModel {
             )
             let sent = test ? [] : try await services.alerts.sentClusterIDs(since: now.addingTimeInterval(-7 * 86_400))
             let picked = selector.select(candidates, alreadySent: sent, now: now)
-            guard let message = AlertMessage(stories: picked) else {
+            // A developing topic counts when one of its stories comes from a chosen source.
+            await refreshTopics(force: true)
+            let candidateIDs = Set(candidates.map(\.id))
+            let topics = developingTopics.filter { topic in
+                topic.clusterIDs.contains(where: candidateIDs.contains)
+                    && (test || !AlertPreferences.topicWasSent(topic.label, now: now))
+            }
+            guard let message = AlertMessage(stories: picked, topics: Array(topics.prefix(2))) else {
                 guard test else { return "Nothing was trending enough at \(started.formatted(date: .omitted, time: .shortened))." }
                 try await alertNotifier.post(
                     title: "Test alert from CraftPeep",
@@ -1154,10 +1203,50 @@ final class AppModel {
                 title: test ? "Test: \(message.title)" : message.title,
                 body: message.body, clusterID: message.clusterID, url: picked.first?.url
             )
-            if !test { try await services.alerts.recordSent(message.clusterIDs, at: now) }
-            return "Sent \(picked.count == 1 ? "1 story" : "\(picked.count) stories") at \(now.formatted(date: .omitted, time: .shortened))."
+            if !test {
+                try await services.alerts.recordSent(message.clusterIDs, at: now)
+                for topic in topics.prefix(2) { AlertPreferences.recordTopic(topic.label, at: now) }
+            }
+            let count = picked.count + min(2, topics.count)
+            return "Sent \(count == 1 ? "1 item" : "\(count) items") at \(now.formatted(date: .omitted, time: .shortened))."
         } catch {
             return "The alert could not be sent. \(error.localizedDescription)"
+        }
+    }
+
+    /// The daily update: the five top unread stories of the last day and any developing topic, whatever
+    /// their coverage. Returns a line for Settings.
+    func runDailyUpdate(test: Bool) async -> String {
+        guard let services else { return "CraftPeep is not running." }
+        guard !isRunningAlert else { return "An alert is already running." }
+        isRunningAlert = true
+        defer { isRunningAlert = false }
+        let started = Date()
+        if !test { AlertPreferences.digestLastRun = started }
+        guard await alertNotifier.requestPermission() else {
+            return "macOS is not allowing CraftPeep's notifications. Turn them on in System Settings → Notifications."
+        }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.refresh() }
+            group.addTask { try? await Task.sleep(for: Self.alertRefreshLimit) }
+            await group.next()
+            group.cancelAll()
+        }
+        await refreshTopics(force: true)
+        let now = Date()
+        do {
+            let ranked = try await services.intelligence.rankedStories(
+                StoryFilter(since: now.addingTimeInterval(-24 * 3600)), limit: 30
+            ).map(\.summary)
+            let unread = ranked.filter { !$0.isRead }
+            let top = Array((unread.isEmpty ? ranked : unread).prefix(5))
+            guard let message = AlertMessage.dailyUpdate(stories: top, topics: Array(developingTopics.prefix(1)), now: now) else {
+                return "Nothing new in the last day."
+            }
+            try await alertNotifier.post(title: message.title, body: message.body, clusterID: message.clusterID, url: top.first?.url)
+            return "Sent the update at \(now.formatted(date: .omitted, time: .shortened))."
+        } catch {
+            return "The update could not be sent. \(error.localizedDescription)"
         }
     }
 
@@ -1174,6 +1263,13 @@ final class AppModel {
                 Self.openWebLink(url)
             }
         }
+    }
+
+    func renameSource(_ source: Source, to name: String) async {
+        guard let services else { return }
+        try? await services.sources.setName(name, sourceID: source.id)
+        sources = (try? await services.sources.allSources()) ?? sources
+        await reload()
     }
 
     func setAlertsEnabled(_ enabled: Bool, source: Source) async {

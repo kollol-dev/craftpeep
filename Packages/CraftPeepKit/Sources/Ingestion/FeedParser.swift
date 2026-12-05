@@ -29,7 +29,7 @@ public enum FeedParser {
     }
 
     private final class Handler: NSObject, XMLParserDelegate {
-        private enum Field { case title, link, id, summary, content, date, updated, author }
+        private enum Field { case title, link, id, summary, content, date, updated, author, publisher }
 
         let itemLimit: Int
         private(set) var items: [RawItem] = []
@@ -84,6 +84,9 @@ public enum FeedParser {
             case "pubdate", "published", "dc:date": begin(.date)
             case "updated": begin(.updated)
             case "author", "dc:creator": begin(.author)
+            // RSS 2.0 <source url="…">Publisher</source>, used by aggregators such as Google News.
+            // Atom's <source> is a container with no url attribute and is ignored.
+            case "source" where attributes["url"] != nil: begin(.publisher)
             case "link":
                 if let href = attributes["href"] {
                     // Atom: prefer the page itself over self, enclosure or reply links.
@@ -148,7 +151,8 @@ public enum FeedParser {
                 title: title,
                 excerpt: values[.summary] ?? values[.content],
                 author: values[.author],
-                publishedAt: (values[.date] ?? values[.updated]).flatMap(dates.parse)
+                publishedAt: (values[.date] ?? values[.updated]).flatMap(dates.parse),
+                publisher: values[.publisher]
             ))
         }
     }

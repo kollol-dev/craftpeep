@@ -167,6 +167,6 @@ import Testing
     @Test func catalogueEntriesAllHaveAFolder() throws {
         let definitions = try SourceCatalogue.bundled()
         #expect(definitions.allSatisfy { $0.folder != nil })
-        #expect(Set(definitions.compactMap(\.folder)) == ["Community", "Tech News", "AI Labs", "Developer", "Analysis"])
+        #expect(Set(definitions.compactMap(\.folder)) == ["Community", "Tech News", "AI Labs", "AI Models", "Developer", "Security", "Analysis", "Trends"])
     }
 }

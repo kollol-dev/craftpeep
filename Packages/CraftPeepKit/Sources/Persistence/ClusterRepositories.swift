@@ -13,7 +13,7 @@ public struct GRDBClusterRepository: ClusterRepository {
 
     private static let digestSelect = """
         SELECT a.id, a.source_id, a.cluster_id, a.url, a.canonical_url, a.title, a.excerpt,
-               COALESCE(a.published_at, a.retrieved_at) AS date, a.score, a.comment_count, s.tier
+               COALESCE(a.published_at, a.retrieved_at) AS date, a.score, a.comment_count, s.tier, a.publisher
         FROM article a JOIN source s ON s.id = a.source_id
         """
 
@@ -125,13 +125,14 @@ public struct GRDBClusterRepository: ClusterRepository {
         if wantsSearch && pattern == nil { return [] }
         if let kinds = filter.kinds, kinds.isEmpty { return [] }
         if let sourceIDs = filter.sourceIDs, sourceIDs.isEmpty { return [] }
+        if let clusterIDs = filter.clusterIDs, clusterIDs.isEmpty { return [] }
 
         return try await database.writer.read { db in
             var sql = """
                 SELECT c.*, la.url AS lead_url, la.excerpt AS lead_excerpt,
                   st.read_at, st.saved_at, COALESCE(st.favourite, 0) AS favourite,
                   (SELECT group_concat(name, char(31)) FROM
-                     (SELECT DISTINCT s.name AS name FROM article a JOIN source s ON s.id = a.source_id
+                     (SELECT DISTINCT COALESCE(a.publisher, s.name) AS name FROM article a JOIN source s ON s.id = a.source_id
                       WHERE a.cluster_id = c.id ORDER BY s.name)) AS source_names,
                   (SELECT group_concat(name, char(31)) FROM
                      (SELECT name FROM cluster_entity WHERE cluster_id = c.id ORDER BY name)) AS entity_names,
@@ -146,6 +147,10 @@ public struct GRDBClusterRepository: ClusterRepository {
             if let folder = filter.folder {
                 sql += " AND EXISTS (SELECT 1 FROM article a JOIN source s ON s.id = a.source_id WHERE a.cluster_id = c.id AND s.folder = ?)"
                 arguments += [folder]
+            }
+            if let clusterIDs = filter.clusterIDs {
+                sql += " AND c.id IN (\(Array(repeating: "?", count: clusterIDs.count).joined(separator: ", ")))"
+                for id in clusterIDs.sorted() { arguments += [id] }
             }
             if let sourceIDs = filter.sourceIDs {
                 let marks = Array(repeating: "?", count: sourceIDs.count).joined(separator: ", ")
@@ -296,7 +301,8 @@ public struct GRDBClusterRepository: ClusterRepository {
             excerpt: row["excerpt"],
             date: Date(unixSeconds: date),
             score: row["score"],
-            commentCount: row["comment_count"]
+            commentCount: row["comment_count"],
+            publisher: row["publisher"]
         )
     }
 
