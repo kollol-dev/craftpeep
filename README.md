@@ -36,7 +36,11 @@ See [Docs/ROADMAP.md](Docs/ROADMAP.md) for what is done and what is next.
 - Full-text search over titles and excerpts.
 - Per-source health: a failing feed is listed with its error and never blocks the others.
 - Works offline from the local store.
-- Desktop widgets: a News List and Rising Repositories, each defined as a declarative JSON file and drawn natively. Add as many as you like from Settings → Widgets, or, with AI on, by describing what you want. Each widget can be Automatic, Light, Dark, Clear or Tinted, in one of nine colours. Widgets read the local store;
+- Pictures from feeds on cards, list rows and the story pane, loaded https only, size-capped and cached; switch them off or load only for the story you open (Settings → General).
+- List or Cards for any view (⌥⌘1, ⌥⌘2). Overview cards lead with the digest, developing topics and the top story.
+- Stories without a picture get a cover in their source's colour, with the kind of story; never a stock image.
+- App Usage widget: CraftPeep's memory, pictures in memory, picture cache and database, with Free Memory and Clear Pictures. Pictures are also freed automatically when the Mac runs short, the cache stays under a limit you choose, and pictures unused for 30 days are removed.
+- Desktop widgets: News List, Top Story, Developing Topics, New Models, Search Trends, Read Later, Rising Repositories and App Usage, each defined as a declarative JSON file and drawn natively. Add as many as you like from Settings → Widgets, or, with AI on, by describing what you want. Each widget can be Automatic, Light, Dark, Clear or Tinted, in one of nine colours, scrolls when its stories do not fit, and can be shown on one display or all of them. Widgets read the local store;
   they cannot fetch, run commands or read files.
 
 ## Repository layout

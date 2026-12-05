@@ -50,17 +50,19 @@ Implemented and tested so far: App Sandbox with outgoing network only; https-onl
 | T11 | Source spoofing: a user-added feed claims to be an official source | Low | Medium | Tier comes from the bundled catalogue keyed by feed URL or is set explicitly by the user; user-added feeds default to unverified; publisher name shown with its host | Low |
 | T12 | Tampering with the bundled catalogue or rules | Low | Medium | Shipped inside the signed app bundle; user overrides stored separately and shown as overrides | Low |
 | T13 | Local attacker or other app reads the database | Low | Medium (reading behaviour) | Sandbox container; no extra encryption in MVP. State this honestly in the privacy text. | Accepted for MVP |
-| T14 | Tracking by feed publishers through per-request identifiers or images | Medium | Low | No images loaded from feeds in MVP; no cookies stored (ephemeral session configuration); generic User-Agent | Low |
+| T14 | Tracking by feed publishers through per-request identifiers or images | Medium | Low | Since 0.3.0 pictures named by feeds are loaded when shown, which tells the image host the user's address and roughly when they looked. Mitigations: no cookies (ephemeral session), generic User-Agent, cached on disk so each picture is requested once, known tracking pixels and counters filtered at ingestion, and Settings → Pictures offers "Only for the story I open" and "Never" | Low; disclosed in Settings |
 | T15 | Malicious backup or OPML import | Low | Medium | OPML parsed with the same limits as feeds; database import validates schema version and runs integrity check before replacing anything; current database kept until import succeeds | Low |
 | T16 | Unbounded AI spend through a bug or loop | Medium | Medium (money) | Budget check before every call; ledger; per-feature rate limit; content-hash caching | Low |
 | T17 | Supply chain through dependencies | Low | High | One proposed dependency (GRDB), pinned to an exact version and reviewed on update | Low |
+| T19 | A widget file uses the `clear` action to delete user data | Low | Medium | `clear` accepts only `memory` or `pictures`, checked when the widget is drawn; both act on downloaded pictures only, never on stories, saved items or settings | Low |
+| T18 | Malicious picture: decoder exploit, decompression bomb, SVG with script, a widget file naming an address to probe | Medium | Medium | https only; 5 MB cap while downloading; raster types checked from the bytes (JPEG, PNG, GIF, WebP, HEIC, AVIF, TIFF), never SVG or PDF; stated dimensions over 12,000 px refused before decoding; decoded straight to a small thumbnail by ImageIO; widgets can only name `picture:<id>` references, resolved by the host to addresses that came from feeds | Low; ImageIO itself remains trusted |
 
 ## Privacy position
 
 - Local-first, no account, no analytics, no crash reporting service in MVP.
 - Outbound connections are limited to: enabled sources, the configured AI provider, the configured market data provider. Settings lists every host contacted and when.
 - Sent to an AI provider: public article titles and excerpts, the user's typed prompts, and optionally interest keywords. Not sent: read history, saved items, watchlists, widget layouts.
-- Each publisher sees the user's IP address when a feed is fetched, as with any feed reader. This is disclosed.
+- Each publisher sees the user's IP address when a feed is fetched, as with any feed reader, and image hosts see it when a picture is loaded. Both are disclosed; pictures can be turned off.
 - Retention defaults: 90 days for unsaved stories, 14 days for fetch logs; both configurable. "Delete all data" removes the database and Keychain items.
 - Export produces the user's sources (OPML), saved stories and widget definitions. It never includes secrets.
 

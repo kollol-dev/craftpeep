@@ -256,15 +256,16 @@ public struct GRDBArticleRepository: ArticleRepository {
                     sql: """
                         INSERT OR IGNORE INTO article
                           (source_id, external_id, url, canonical_url, title, excerpt, author,
-                           published_at, retrieved_at, content_hash, score, comment_count, discussion_url, publisher)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           published_at, retrieved_at, content_hash, score, comment_count, discussion_url, publisher,
+                           image_url, image_width)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                     arguments: [
                         article.sourceID, article.externalID, article.url, article.canonicalURL,
                         article.title, article.excerpt, article.author,
                         article.publishedAt?.unixSeconds, article.retrievedAt.unixSeconds,
                         article.contentHash, article.score, article.commentCount, article.discussionURL,
-                        article.publisher
+                        article.publisher, article.imageURL, article.imageWidth
                     ]
                 )
                 if db.changesCount == 1 {
@@ -277,15 +278,20 @@ public struct GRDBArticleRepository: ArticleRepository {
                     sql: """
                         UPDATE article
                         SET title = ?, excerpt = ?, content_hash = ?,
-                            score = COALESCE(?, score), comment_count = COALESCE(?, comment_count)
+                            score = COALESCE(?, score), comment_count = COALESCE(?, comment_count),
+                            image_url = COALESCE(image_url, ?),
+                            image_width = CASE WHEN image_url IS NULL THEN ? ELSE image_width END
                         WHERE source_id = ? AND canonical_url = ?
-                          AND (content_hash <> ? OR score IS NOT ? OR comment_count IS NOT ?)
+                          AND (content_hash <> ? OR score IS NOT ? OR comment_count IS NOT ?
+                               OR (image_url IS NULL AND ? IS NOT NULL))
                         """,
                     arguments: [
                         article.title, article.excerpt, article.contentHash,
                         article.score, article.commentCount,
+                        article.imageURL, article.imageWidth,
                         article.sourceID, article.canonicalURL,
-                        article.contentHash, article.score, article.commentCount
+                        article.contentHash, article.score, article.commentCount,
+                        article.imageURL
                     ]
                 )
             }

@@ -48,7 +48,8 @@ import WidgetSpec
         let document = try #require(JSON.firstObject(in: user))
         #expect(document["request"]?.string == words)
         let entries = try #require(document["catalogue"]?.array)
-        #expect(entries.compactMap { $0["id"]?.string } == ["com.craftpeep.news-list", "com.craftpeep.repository-list"])
+        #expect(entries.compactMap { $0["id"]?.string } == (try BundledWidgets.all()).map(\.id))     // every bundled widget, in gallery order
+        #expect(entries.count == 8)
         let settings = try #require(entries[0]["settings"]?.array)
         let view = settings.first(where: { $0["key"]?.string == "view" })
         #expect(view?["help"]?.string?.contains("folder:Name") == true)       // the model is told which views exist

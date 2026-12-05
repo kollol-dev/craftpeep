@@ -88,12 +88,13 @@ let subjects = ["ai": Subjects.ai]
         let context = ExprContext(now: now)
         let small = RenderTree.build(definition, size: .small, scope: snapshot.scope, context: context)
         #expect(small.issues.isEmpty)
-        #expect(headlines(small.root) == ["Headline 1", "Headline 2", "Headline 3"])
+        // Every size scrolls, so all twelve stories are there; the small one stops at its own limit of twelve.
+        #expect(headlines(small.root) == (1...12).map { "Headline \($0)" })
 
         let medium = RenderTree.build(definition, size: .medium, scope: snapshot.scope, context: context)
         #expect(medium.issues.isEmpty)
         let mediumTexts = texts(medium.root)
-        #expect(headlines(medium.root).count == 5)
+        #expect(headlines(medium.root).count == 12)
         #expect(mediumTexts.contains("Shipping"))                            // kind tag on the featured story
         #expect(mediumTexts.contains { $0.contains("3 sources") })
         #expect(mediumTexts.contains("B"))                                   // the source's badge letter
@@ -101,7 +102,7 @@ let subjects = ["ai": Subjects.ai]
 
         let large = RenderTree.build(definition, size: .large, scope: snapshot.scope, context: context)
         #expect(large.issues.isEmpty)
-        #expect(headlines(large.root).count == 9)
+        #expect(headlines(large.root).count == 12)
     }
 
     @Test func sourceBadgesAreFixedSizeTilesInTheSourcesColour() async throws {
@@ -211,7 +212,10 @@ func rising(_ id: Int64, _ name: String, language: String?, stars: Int, measured
 
     @Test func everyBundledWidgetIsValidAndNeedsNoPermissions() throws {
         let all = try BundledWidgets.all()
-        #expect(all.map(\.id) == ["com.craftpeep.news-list", "com.craftpeep.repository-list"])
+        #expect(all.map(\.id) == [
+            "com.craftpeep.news-list", "com.craftpeep.top-story", "com.craftpeep.developing-topics", "com.craftpeep.new-models",
+            "com.craftpeep.search-trends", "com.craftpeep.read-later", "com.craftpeep.repository-list", "com.craftpeep.app-usage"
+        ])
         for definition in all {
             #expect(definition.validate().isEmpty, "\(definition.id)")
             #expect(definition.permissions == nil)
@@ -446,5 +450,161 @@ func rising(_ id: Int64, _ name: String, language: String?, stars: Int, measured
         #expect(RenderColor("#12") == nil)
         let number = try build(#"{"type":"number","value":"{{ n }}"}"#, ["n": 42])
         #expect(number.root?.text == "42")
+    }
+}
+
+@Suite struct WidgetPictureTests {
+    func pictures(_ node: RenderNode?) -> [String] {
+        guard let node else { return [] }
+        return (node.picture.map { [$0] } ?? []) + node.children.flatMap(pictures)
+    }
+
+    @Test func storiesOfferPictureReferencesNotAddresses() async throws {
+        var withPicture = story(7, "Has a picture")
+        withPicture.imageURL = "https://img.example/wide.jpg"
+        withPicture.imageWidth = 1200
+        var small = story(8, "Has a thumbnail")
+        small.imageURL = "https://img.example/thumb.jpg"
+        small.imageWidth = 240
+        let definition = try widget(view: #"""
+            {"type":"list","each":"{{ data.stories }}","as":"s","item":
+              {"type":"hstack","children":[
+                {"type":"image","url":"{{ s.image }}","width":44,"height":44,"when":"{{ s.image }}"},
+                {"type":"text","text":"{{ s.headline }}{{ s.imageIsWide ? ' (wide)' : '' }}"}]}}
+            """#)
+        let snapshot = await WidgetRuntime.resolve(
+            definition, source: FakeStories([withPicture, small, story(9, "No picture")]), subjects: subjects, now: now
+        )
+        #expect(snapshot.pictures == ["picture:7": "https://img.example/wide.jpg", "picture:8": "https://img.example/thumb.jpg"])
+
+        let result = RenderTree.build(definition, size: .medium, scope: snapshot.scope, context: ExprContext(now: now))
+        #expect(result.issues.isEmpty)
+        #expect(pictures(result.root) == ["picture:7", "picture:8"])
+        #expect(texts(result.root) == ["Has a picture (wide)", "Has a thumbnail", "No picture"])
+        #expect(result.root?.lazy == true)   // a list's rows are made as they scroll into view
+    }
+
+    @Test func aWidgetCannotPointAPictureAtAnAddress() async throws {
+        for address in ["https://tracker.example/pixel.gif", "file:///etc/passwd", "picture:7 https://x", "picture:"] {
+            let definition = try widget(data: "{}", view: #"{"type":"vstack","children":[{"type":"image","url":"\#(address)"},{"type":"text","text":"Still drawn"}]}"#)
+            let result = RenderTree.build(definition, size: .medium, scope: ExprScope([:]), context: ExprContext(now: now))
+            #expect(pictures(result.root).isEmpty, "\(address)")
+            #expect(texts(result.root) == ["Still drawn"])
+            #expect(result.issues.contains { $0.contains("picture from the widget's data") }, "\(address)")
+        }
+    }
+}
+
+struct FakeTopics: WidgetTopicSource {
+    var topics: [WidgetTopic]
+    func topics(limit: Int) async throws -> [WidgetTopic] { Array(topics.prefix(limit)) }
+}
+
+@Suite struct NewBundledWidgetTests {
+    func definition(_ id: String) throws -> WidgetDefinition {
+        try #require(try BundledWidgets.all().first { $0.id == id })
+    }
+
+    @Test(arguments: ["com.craftpeep.top-story", "com.craftpeep.new-models", "com.craftpeep.search-trends", "com.craftpeep.read-later"])
+    func storyWidgetsDrawEverySizeWithoutIssues(_ id: String) async throws {
+        let widget = try definition(id)
+        var first = story(1, "Lead story", sources: ["Blog", "Wire"], kind: .shipping)
+        first.imageURL = "https://img.example/lead.jpg"
+        first.imageWidth = 1200
+        let snapshot = await WidgetRuntime.resolve(widget, source: FakeStories([first, story(2, "Second")]), subjects: subjects, now: now)
+        #expect(snapshot.issues.isEmpty)
+        for size in [WidgetSize.small, .medium, .large] {
+            let result = RenderTree.build(widget, size: size, scope: snapshot.scope, context: ExprContext(now: now))
+            #expect(result.issues.isEmpty, "\(id) \(size)")
+            #expect(texts(result.root).contains("Lead story"), "\(id) \(size)")
+        }
+    }
+
+    @Test func eachListWidgetStartsOnItsOwnList() async throws {
+        for (id, view) in [("com.craftpeep.new-models", "folder:AI Models"), ("com.craftpeep.search-trends", "folder:Trends"),
+                           ("com.craftpeep.read-later", "saved"), ("com.craftpeep.top-story", "overview")] {
+            let source = FakeStories([story(1, "One")])
+            _ = await WidgetRuntime.resolve(try definition(id), source: source, subjects: subjects, now: now)
+            let request = try #require(await source.requests.first)
+            switch view {
+            case "saved": #expect(request.filter.keptOnly, "\(id)")
+            case "overview": #expect(request.ranked, "\(id)")
+            default: #expect(request.filter.folder == String(view.dropFirst(7)), "\(id)")
+            }
+        }
+    }
+
+    @Test func developingTopicsShowCountsAndOpenTheLeadStory() async throws {
+        let widget = try definition("com.craftpeep.developing-topics")
+        let topics = FakeTopics(topics: [
+            WidgetTopic(label: "Encryption", storyCount: 8, sourceCount: 7, surge: 5.26, headline: "Researchers dispute RSA claim", url: "https://example.com/rsa"),
+            WidgetTopic(label: "Chips", storyCount: 6, sourceCount: 6, surge: 4, headline: nil, url: nil)
+        ])
+        let snapshot = await WidgetRuntime.resolve(widget, source: FakeStories([]), topics: topics, subjects: subjects, now: now)
+        #expect(snapshot.issues.isEmpty)
+        #expect(!snapshot.hasNoResults)
+        let result = RenderTree.build(widget, size: .medium, scope: snapshot.scope, context: ExprContext(now: now))
+        #expect(result.issues.isEmpty)
+        #expect(texts(result.root) == [
+            "Encryption", "8 stories from 7 sources · 5.3× usual", "Researchers dispute RSA claim",
+            "Chips", "6 stories from 6 sources · 4× usual"
+        ])
+
+        let none = await WidgetRuntime.resolve(widget, source: FakeStories([]), topics: FakeTopics(topics: []), subjects: subjects, now: now)
+        #expect(none.hasNoResults)
+        let missing = await WidgetRuntime.resolve(widget, source: FakeStories([]), subjects: subjects, now: now)
+        #expect(missing.issues == ["data.topics: topics are not available here"])
+    }
+}
+
+struct FakeUsage: WidgetUsageSource {
+    func usage() async -> WidgetUsage {
+        WidgetUsage(memory: 300 * 1_048_576, picturesInMemory: 12 * 1_048_576, pictureCache: 50 * 1_048_576,
+                    pictureCacheLimit: 200 * 1_048_576, database: nil)
+    }
+}
+
+@Suite struct AppUsageWidgetTests {
+    func actions(_ node: RenderNode?) -> [RenderAction] {
+        guard let node else { return [] }
+        return (node.action.map { [$0] } ?? []) + node.children.flatMap(actions)
+    }
+
+    @Test func showsCraftPeepsOwnFiguresAndOffersOnlyTheTwoClears() async throws {
+        let widget = try #require(try BundledWidgets.all().first { $0.id == "com.craftpeep.app-usage" })
+        let snapshot = await WidgetRuntime.resolve(widget, source: FakeStories([]), usage: FakeUsage(), subjects: subjects, now: now)
+        #expect(snapshot.issues.isEmpty)
+        #expect(!snapshot.hasNoResults)   // usage is never "empty", even with no stories stored
+
+        let result = RenderTree.build(widget, size: .medium, scope: snapshot.scope, context: ExprContext(now: now))
+        #expect(result.issues.isEmpty)
+        let shown = texts(result.root)
+        #expect(shown.contains("300 MB"))
+        #expect(shown.contains("50 MB / 200 MB"))
+        #expect(shown.contains("Unknown"))   // a figure that could not be measured says so, never 0
+        #expect(actions(result.root) == [.clear(.memory), .clear(.pictures)])
+    }
+
+    @Test func aClearActionCanOnlyNameTheHostsOwnCaches() throws {
+        for value in ["database", "~/Documents", "pictures; rm", ""] {
+            let definition = try widget(data: "{}", view: #"{"type":"button","text":"Go","action":{"type":"clear","value":"\#(value)"}}"#)
+            let result = RenderTree.build(definition, size: .medium, scope: ExprScope([:]), context: ExprContext(now: now))
+            #expect(actions(result.root).isEmpty, "\(value)")
+            #expect(result.issues.contains { $0.contains("clear action") }, "\(value)")
+        }
+    }
+
+    @Test func everyStoryHasACoverForTheHostToDrawWhenThereIsNoPicture() async throws {
+        var withPicture = story(7, "Has a picture")
+        withPicture.imageURL = "https://img.example/wide.jpg"
+        let definition = try widget(view: #"""
+            {"type":"list","each":"{{ data.stories }}","as":"s","item":
+              {"type":"image","url":"{{ s.image ? s.image : s.cover }}","height":40}}
+            """#)
+        let snapshot = await WidgetRuntime.resolve(definition, source: FakeStories([withPicture, story(9, "No picture")]), subjects: subjects, now: now)
+        #expect(snapshot.pictures == ["picture:7": "https://img.example/wide.jpg"])
+        #expect(Set(snapshot.covers.keys) == ["picture:7", "picture:9"])
+        let result = RenderTree.build(definition, size: .medium, scope: snapshot.scope, context: ExprContext(now: now))
+        #expect(result.issues.isEmpty)
     }
 }

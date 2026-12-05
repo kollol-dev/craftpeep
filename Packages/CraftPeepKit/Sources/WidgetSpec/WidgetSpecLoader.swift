@@ -95,7 +95,7 @@ public enum WidgetSpecLoader {
 /// The closed sets a `query` source may use. Kept as strings so this module depends on nothing;
 /// a test in the runtime checks they match the app's own types.
 public enum WidgetQueryVocabulary {
-    public static let collections: Set<String> = ["stories", "repositories"]
+    public static let collections: Set<String> = ["stories", "repositories", "topics", "usage"]
     /// The fixed views; "folder:<name>" is also allowed.
     public static let views: Set<String> = ["overview", "ai", "latest", "saved"]
     public static let designs: Set<String> = ["default", "rounded", "serif", "monospaced"]

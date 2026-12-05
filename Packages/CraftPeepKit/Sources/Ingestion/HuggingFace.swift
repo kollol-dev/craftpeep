@@ -46,7 +46,7 @@ public struct HuggingFaceModelsAdapter: SourceAdapter {
     static func isRepackaging(_ id: String) -> Bool {
         let lower = id.lowercased()
         let markers = ["gguf", "-fp8", "-fp4", "-awq", "-gptq", "-mlx", "mlx-community/", "-4bit", "-8bit",
-                       "-bnb", "-exl2", "-int4", "-int8", "-onnx", "uncensored", "abliterated"]
+                       "-bnb", "-exl2", "-int4", "-int8", "-onnx", "uncensored", "abliterated", "obliterated", "nvfp4", "-mxfp4"]
         return markers.contains { lower.contains($0) } || lower.hasPrefix("unsloth/")
     }
 

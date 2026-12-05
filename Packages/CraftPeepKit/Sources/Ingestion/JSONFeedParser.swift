@@ -35,13 +35,20 @@ enum JSONFeedParser {
             let author = (item["authors"] as? [[String: Any]])?.first.flatMap { string($0["name"]) }
                 ?? (item["author"] as? [String: Any]).flatMap { string($0["name"]) }
 
+            var images: [FeedImage.Candidate] = [string(item["image"]), string(item["banner_image"])]
+                .compactMap { $0.map { FeedImage.Candidate(url: $0, width: nil, origin: .jsonFeed) } }
+            if images.isEmpty, let inline = html.flatMap(FeedImage.firstImage(inHTML:)) { images.append(inline) }
+            let image = FeedImage.best(images)
+
             return RawItem(
                 externalID: identifier,
                 url: link,
                 title: title,
                 excerpt: summary ?? text ?? html,
                 author: author,
-                publishedAt: (string(item["date_published"]) ?? string(item["date_modified"])).flatMap(dates.parse)
+                publishedAt: (string(item["date_published"]) ?? string(item["date_modified"])).flatMap(dates.parse),
+                imageURL: image?.url,
+                imageWidth: image?.width
             )
         }
     }

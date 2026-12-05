@@ -1,8 +1,10 @@
 #if DEBUG
 import AppKit
 import Domain
+import WidgetRuntime
 import WidgetSpec
 import SwiftUI
+import WidgetRender
 
 /// Development aid: lets a build photograph its own windows so the UI can be checked without
 /// screen-recording permission. Does nothing unless CRAFTPEEP_SNAPSHOT is set. Not compiled into Release.
@@ -17,9 +19,12 @@ enum DebugSnapshot {
     static func scheduleIfRequested(model: AppModel) {
         guard let value = ProcessInfo.processInfo.environment["CRAFTPEEP_SNAPSHOT"] else { return }
         let options = Set(value.split(separator: ",").map(String.init))
+        Self.model = model
 
         Task {
             try? await Task.sleep(for: .seconds(4))
+            // "refresh" fetches every source first, so stories carry what the current build stores.
+            if options.contains("refresh") { await model.refresh() }
             if let section = SidebarSection.allCases.first(where: { options.contains($0.rawValue) }) {
                 if section == .source {
                     // A busy source, so the list has something in it.
@@ -27,6 +32,8 @@ enum DebugSnapshot {
                 }
                 model.section = section
             }
+            if options.contains("list") { model.layout = .list }
+            if options.contains("cards") { model.layout = .cards }
             try? await Task.sleep(for: .seconds(1))
             if options.contains("select") {
                 model.selection = model.stories.first?.id
@@ -40,7 +47,7 @@ enum DebugSnapshot {
                         show(
                             DesktopWidgetContent(
                                 state: state, name: definition.name,
-                                header: WidgetHeader(title: definition.hasViewSetting ? "Overview" : definition.name,
+                                header: WidgetHeader(title: definition.hasViewSetting ? WidgetViews.label(for: Self.defaultView(definition)) : definition.name,
                                                      symbol: definition.symbol ?? "square", options: definition.hasViewSetting ? model.widgetViewOptions : [],
                                                      selected: "overview", onSettings: {}),
                                 perform: { _ in }
@@ -66,17 +73,27 @@ enum DebugSnapshot {
                 show(PulseView(model: model), title: "Pulse", size: NSSize(width: 360, height: 420))
                 show(AISettingsView(model: model), title: "AI Settings", size: NSSize(width: 640, height: 640))
             }
-            try? await Task.sleep(for: .seconds(2))
+            // Pictures load after the cards appear.
+            try? await Task.sleep(for: .seconds(options.contains("refresh") ? 6 : 2))
             capture()
         }
     }
 
     private static var extraWindows: [NSWindow] = []
 
+    private static weak var model: AppModel?
+
+    private static func defaultView(_ definition: WidgetDefinition) -> String {
+        if case .string(let view)? = definition.settings?.first(where: { $0.key == "view" })?.defaultValue { return view }
+        return "overview"
+    }
+
     private static func show(_ view: some View, title: String, size: NSSize) {
         // A fixed-size window with a plain hosting view. Letting the hosting controller size the
         // window from a TabView raised a layout exception.
-        let hosting = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: view
+            .environment(\.imageStore, model?.images)
+            .environment(\.widgetPicture, model?.widgetPictureProvider ?? WidgetPictureProvider { _, _ in AnyView(EmptyView()) }))
         hosting.sizingOptions = []
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),

@@ -71,8 +71,8 @@ nonisolated enum AlertPreferences {
 
 /// Posts alert notifications and routes a click back to the story.
 final class AlertNotifier: NSObject, UNUserNotificationCenterDelegate {
-    static let clusterKey = "clusterID"
-    static let urlKey = "url"
+    nonisolated static let clusterKey = "clusterID"
+    nonisolated static let urlKey = "url"
 
     /// Called on the main actor with the story a notification was for.
     var onOpen: (@MainActor (Int64, String?) -> Void)?

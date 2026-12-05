@@ -3,8 +3,8 @@
   "id": "com.craftpeep.news-list",
   "name": "News",
   "symbol": "newspaper.fill",
-  "description": "Your top stories, the latest, saved stories or any folder. Switch from the widget's header.",
-  "version": "2.0.0",
+  "description": "Your top stories, the latest, saved stories or any folder, with pictures from the feeds. Scroll for more. Switch from the widget's header.",
+  "version": "2.1.0",
   "sizes": [
     "small",
     "medium",
@@ -23,6 +23,12 @@
       "type": "boolean",
       "label": "Show source and time",
       "default": true
+    },
+    {
+      "key": "showPictures",
+      "type": "boolean",
+      "label": "Show pictures",
+      "default": true
     }
   ],
   "data": {
@@ -32,7 +38,7 @@
       "where": {
         "view": "{{ settings.view }}"
       },
-      "limit": 10
+      "limit": 30
     }
   },
   "view": {
@@ -46,7 +52,7 @@
           "type": "list",
           "each": "{{ data.stories }}",
           "as": "s",
-          "limit": 3,
+          "limit": 12,
           "spacing": 11,
           "item": {
             "type": "hstack",
@@ -99,7 +105,7 @@
           "type": "list",
           "each": "{{ data.stories }}",
           "as": "s",
-          "limit": 5,
+          "limit": 30,
           "spacing": 11,
           "item": {
             "type": "vstack",
@@ -112,6 +118,13 @@
                 "align": "leading",
                 "when": "{{ index == 0 }}",
                 "children": [
+                  {
+                    "type": "image",
+                    "url": "{{ s.image }}",
+                    "height": 150,
+                    "radius": 10,
+                    "when": "{{ settings.showPictures && s.imageIsWide }}"
+                  },
                   {
                     "type": "hstack",
                     "spacing": 6,
@@ -224,6 +237,14 @@
                         "lines": 1
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "url": "{{ s.image }}",
+                    "width": 52,
+                    "height": 40,
+                    "radius": 7,
+                    "when": "{{ settings.showPictures && s.image }}"
                   }
                 ],
                 "when": "{{ index > 0 }}"
@@ -243,7 +264,7 @@
           "type": "list",
           "each": "{{ data.stories }}",
           "as": "s",
-          "limit": 9,
+          "limit": 30,
           "spacing": 11,
           "item": {
             "type": "vstack",
@@ -256,6 +277,13 @@
                 "align": "leading",
                 "when": "{{ index == 0 }}",
                 "children": [
+                  {
+                    "type": "image",
+                    "url": "{{ s.image }}",
+                    "height": 190,
+                    "radius": 10,
+                    "when": "{{ settings.showPictures && s.imageIsWide }}"
+                  },
                   {
                     "type": "hstack",
                     "spacing": 6,
@@ -368,6 +396,14 @@
                         "lines": 1
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "url": "{{ s.image }}",
+                    "width": 52,
+                    "height": 40,
+                    "radius": 7,
+                    "when": "{{ settings.showPictures && s.image }}"
                   }
                 ],
                 "when": "{{ index > 0 }}"

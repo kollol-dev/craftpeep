@@ -2,6 +2,37 @@
 
 Significant changes, newest first.
 
+## 0.3.1 — 5 December 2026
+
+### Added
+
+- An app icon: a lens over headlines, with a matching menu bar icon.
+- Covers for stories without a picture, made from the source's colour, a pattern and the kind of story. Never a stock image. Top Story widget uses one when its story has no wide picture.
+- App Usage widget: CraftPeep's memory, pictures held in memory, picture cache and database size, updated every minute, with Free Memory and Clear Pictures buttons.
+- Automatic clearing: pictures held in memory are freed when macOS reports memory pressure; the picture cache stays under a limit you choose (100, 200 or 500 MB, Settings → General); pictures not shown for 30 days are removed at launch.
+
+### Fixed
+
+- Cards with wide pictures could spill past their column into the story pane.
+- The last row of a widget was cut off mid-line; it now fades out to show there is more.
+- A widget row's label and value were each cut to half the row; values now keep their width and labels take the rest.
+- An empty Read Later widget said there were no stories "in the last three days"; saved stories have no age limit, and the message now says nothing has been saved.
+
+## 0.3.0 — 5 December 2026
+
+### Added
+
+- Pictures. Stories show the picture their feed provides, on cards, in list rows and in the story pane. CraftPeep never visits article pages to find one. Pictures load over https only, are size-capped, shrunk to the size drawn and cached. Settings → General → Pictures: Always, Only for the story I open, or Never, with the space used and Remove All.
+- Cards. Any view can be a list or cards (View menu, ⌥⌘1 and ⌥⌘2, or the toolbar), remembered per view. In cards, Overview is a front page: the digest and developing topics, the top story large, then the rest.
+- Five new desktop widgets: Top Story, Developing Topics, New Models, Search Trends and Read Later. News List can show pictures.
+- Widgets scroll when their stories do not fit, and load rows as they appear.
+- Show On → All Displays puts a copy of a widget on every connected display; each copy remembers where you put it.
+
+### Changed
+
+- Stored stories are read again once after updating so they get their pictures; the first refresh takes longer.
+- More quantised model copies are left out of New AI Models.
+
 ## 0.2.0 — 5 December 2026
 
 ### Added

@@ -1,3 +1,4 @@
+import Images
 import Updater
 import Domain
 import Ingestion
@@ -12,7 +13,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            GeneralSettings(updater: updater)
+            GeneralSettings(updater: updater, images: model.images) { await model.setPictureCacheLimit($0) }
                 .tabItem { Label("General", systemImage: "gearshape") }
             SourcesSettings(model: model)
                 .tabItem { Label("Sources", systemImage: "dot.radiowaves.up.forward") }
@@ -31,6 +32,11 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     let updater: AppUpdater?
+    var images: ImageStore?
+    var onPictureLimit: (PictureCacheLimit) async -> Void = { _ in }
+    @AppStorage(ImageLoading.storageKey) private var imageLoading = ImageLoading.always
+    @State private var cacheBytes: Int?
+    @State private var pictureLimit = PictureCacheLimit.current
     @AppStorage("density") private var density = Density.balanced
     @AppStorage("showMenuBarItem") private var showMenuBarItem = true
     @AppStorage(UnreadBadgeStyle.storageKey) private var badgeStyle = UnreadBadgeStyle.number
@@ -72,10 +78,44 @@ private struct GeneralSettings: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            Section("Pictures") {
+                Picker("Load pictures from feeds", selection: $imageLoading) {
+                    ForEach(ImageLoading.allCases) { Text($0.title).tag($0) }
+                }
+                Text("Pictures come from the publishers' own image servers, which can see your address and when you looked. CraftPeep never fetches an article's page to find one.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let images {
+                    LabeledContent("Stored pictures: \((cacheBytes ?? 0).formatted(.byteCount(style: .file)))") {
+                        Button("Remove All") {
+                            Task {
+                                await images.removeAll()
+                                cacheBytes = await images.diskUsage()
+                            }
+                        }
+                    }
+                    .task { cacheBytes = await images.diskUsage() }
+                    Picker("Keep stored pictures under", selection: Binding(
+                        get: { pictureLimit },
+                        set: { limit in
+                            pictureLimit = limit
+                            Task {
+                                await onPictureLimit(limit)
+                                cacheBytes = await images.diskUsage()
+                            }
+                        }
+                    )) {
+                        ForEach(PictureCacheLimit.allCases) { Text($0.title).tag($0) }
+                    }
+                    Text("Pictures not shown for 30 days are removed, and pictures held in memory are freed when the Mac runs short. Stories are never removed here.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section("Keyboard, while the story list is selected") {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                     ForEach([
-                        ("J / K", "Next or previous story"), ("Space or N", "Next unread story"),
+                        ("J / K", "Next or previous story"), ("Option-Command-1 / 2", "List or cards"), ("Space or N", "Next unread story"),
                         ("M", "Mark read or unread"), ("S", "Read Later"), ("F", "Favourite"),
                         ("O or Return", "Open the original"), ("R", "Refresh"), ("Command-K", "Mark all as read"), ("Command-Return", "Open the original, from anywhere")
                     ], id: \.0) { key, action in
@@ -87,7 +127,7 @@ private struct GeneralSettings: View {
                 }
             }
             Section("Privacy") {
-                Text("CraftPeep has no account and sends no usage data. It connects only to the sources you have switched on, without cookies, and to GitHub to check for updates. Stories older than 90 days are removed unless you saved them.")
+                Text("CraftPeep has no account and sends no usage data. It connects only to the sources you have switched on, without cookies, and to GitHub to check for updates. Stories older than 90 days are removed unless you saved them. Pictures are loaded from the publishers' image servers unless you turn that off above.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

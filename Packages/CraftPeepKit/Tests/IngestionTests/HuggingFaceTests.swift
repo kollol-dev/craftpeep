@@ -21,3 +21,15 @@ import Testing
         }
     }
 }
+
+@Suite struct HuggingFaceRepackagingTests {
+    @Test(arguments: ["Example/Model-35B-OBLITERATED", "someone/Model-7B-NVFP4", "lab/Model-20B-MXFP4", "x/Model-abliterated-v2"])
+    func modifiedCopiesAreSkipped(_ id: String) {
+        #expect(HuggingFaceModelsAdapter.isRepackaging(id))
+    }
+
+    @Test(arguments: ["Example/Model-35B-A3B", "lab/Strata-8B", "org/flux-2"])
+    func originalsAreKept(_ id: String) {
+        #expect(!HuggingFaceModelsAdapter.isRepackaging(id))
+    }
+}

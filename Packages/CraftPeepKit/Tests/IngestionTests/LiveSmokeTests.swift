@@ -1,6 +1,7 @@
 import Domain
 import Foundation
-import Persistence
+import GRDB
+@testable import Persistence
 import Testing
 @testable import Ingestion
 
@@ -28,6 +29,16 @@ struct LiveSmokeTests {
         }
         print("LIVE first: \(first.newArticles) new, \(first.failures) failed, \(firstDuration)")
         print("LIVE second: \(second.newArticles) new, \(second.notModified) not modified, \(second.failures) failed, \(secondDuration)")
+
+        // How many articles each source gave a picture for, and a sample to eyeball for icons or pixels.
+        let coverage = try await database.writer.read { db in
+            try Row.fetchAll(db, sql: """
+                SELECT s.name, COUNT(*) AS total, COUNT(a.image_url) AS pictured,
+                       (SELECT image_url FROM article WHERE source_id = s.id AND image_url IS NOT NULL LIMIT 1) AS sample
+                FROM article a JOIN source s ON s.id = a.source_id GROUP BY s.id ORDER BY s.name
+                """).map { "\($0["name"] as String): \($0["pictured"] as Int)/\($0["total"] as Int) \(($0["sample"] as String?) ?? "")" }
+        }
+        coverage.forEach { print("IMAGES \($0)") }
 
         #expect(first.failures == 0)
         #expect(first.newArticles > 50)

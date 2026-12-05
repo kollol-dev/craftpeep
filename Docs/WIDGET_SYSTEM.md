@@ -33,7 +33,7 @@ Consequences:
 - Clustering, classification, ranking and read state apply automatically.
 - The AI builder only has to choose a template and fill a query, a much smaller target than inventing HTTP calls and JSON paths.
 
-`from` is a closed set: `clusters`, `quotes`, `repositories`, `briefing`, later `facts`, `events`. `where` fields are validated per collection. A query compiles to a parameterised repository call, never to SQL text from the spec.
+`from` is a closed set. Implemented: `stories`, `repositories`, `topics`, `usage` (CraftPeep's own memory and disk use). Planned: `quotes`, `briefing`, later `facts`, `events`. `where` fields are validated per collection. A query compiles to a parameterised repository call, never to SQL text from the spec.
 
 ### 2. Templates sit on top of the component vocabulary
 

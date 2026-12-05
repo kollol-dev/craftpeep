@@ -215,6 +215,9 @@ public struct ClusterSummary: Sendable, Equatable, Identifiable {
     /// Set when the user saves the story to read later.
     public var savedAt: Date?
     public var isFavourite: Bool
+    /// The best picture any of the story's feeds offered: a wide one first, then the lead article's.
+    public var imageURL: String?
+    public var imageWidth: Int?
 
     public var isRead: Bool { readAt != nil }
     public var isSaved: Bool { savedAt != nil }
@@ -241,8 +244,12 @@ public struct ClusterSummary: Sendable, Equatable, Identifiable {
         entities: [String] = [],
         readAt: Date? = nil,
         savedAt: Date? = nil,
-        isFavourite: Bool = false
+        isFavourite: Bool = false,
+        imageURL: String? = nil,
+        imageWidth: Int? = nil
     ) {
+        self.imageURL = imageURL
+        self.imageWidth = imageWidth
         self.readAt = readAt
         self.savedAt = savedAt
         self.isFavourite = isFavourite

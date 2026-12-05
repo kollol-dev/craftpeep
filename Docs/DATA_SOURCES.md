@@ -29,6 +29,10 @@ Rule for every adapter: its pull request includes a link to the provider's curre
 | Reddit | Data API | OAuth | Not planned | **High.** Commercial terms. |
 | X/Twitter | | | Not planned | No viable free route |
 
+## Pictures
+
+Pictures are only those a feed itself names for an item (media elements, image enclosures, JSON Feed images, or an image inside the item's own HTML). Article pages are never fetched to find one. They are shown at small sizes beside the source and link, as a feed reader does. Measured on 5 December 2026: 634 of 1,178 items across the 44 catalogue sources had one; Google News search feeds, Product Hunt, Hacker News and some publishers offer none, so their stories show the source's tile instead.
+
 ## RSS and Atom (MVP)
 
 - **Route:** each publisher's own feed.

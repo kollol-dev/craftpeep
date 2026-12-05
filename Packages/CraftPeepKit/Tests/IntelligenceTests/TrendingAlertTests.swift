@@ -186,3 +186,39 @@ import Testing
         #expect(try await store.clusters.summaries(StoryFilter(clusterIDs: [])).isEmpty)
     }
 }
+
+@Suite struct StoryImageTests {
+    typealias Store = IntelligenceServiceTests.Store
+
+    @Test func aStoryUsesAWidePictureFromAnyOfItsArticles() async throws {
+        let store = try await Store()
+        // One report has only a small thumbnail; the other has a wide picture.
+        try await store.add("Daily Tech", "Helix to acquire database startup Quartzline for $2.1bn",
+                            url: "https://daily.example/helix", hoursAgo: 5,
+                            image: "https://img.example/thumb.jpg", imageWidth: 240)
+        try await store.add("Wire", "Helix acquires Quartzline for $2.1B to bolster database business",
+                            url: "https://wire.example/helix", hoursAgo: 4,
+                            image: "https://img.example/wide.jpg", imageWidth: 1200)
+        try await store.add("Wire", "The quiet death of the headphone jack", url: "https://wire.example/jack", hoursAgo: 1)
+        _ = try await store.service.process()
+
+        let all = try await store.clusters.summaries(StoryFilter())
+        let helix = try #require(all.first { $0.headline.contains("Helix") })
+        #expect(helix.memberCount == 2)
+        #expect(helix.imageURL == "https://img.example/wide.jpg")
+        #expect(helix.imageWidth == 1200)
+        let jack = try #require(all.first { $0.headline.contains("headphone") })
+        #expect(jack.imageURL == nil)
+    }
+
+    @Test func aLaterRefreshFillsInAMissingPicture() async throws {
+        let store = try await Store()
+        try await store.add("Wire", "The quiet death of the headphone jack", url: "https://wire.example/jack", hoursAgo: 1)
+        try await store.add("Wire", "The quiet death of the headphone jack", url: "https://wire.example/jack", hoursAgo: 1,
+                            image: "https://img.example/jack.jpg")
+        _ = try await store.service.process()
+        let jack = try #require(try await store.clusters.summaries(StoryFilter()).first)
+        #expect(jack.imageURL == "https://img.example/jack.jpg")
+        #expect(jack.imageWidth == nil)
+    }
+}

@@ -1,6 +1,7 @@
 import Updater
 import Domain
 import SwiftUI
+import WidgetRender
 
 @main
 struct CraftPeepApp: App {
@@ -12,6 +13,7 @@ struct CraftPeepApp: App {
     var body: some Scene {
         Window("CraftPeep", id: "main") {
             MainView(model: model)
+                .environment(\.imageStore, model.images)
                 .frame(minWidth: 900, minHeight: 520)
                 .modifier(CapturesWindowOpener(model: model))
         }
@@ -31,6 +33,12 @@ struct CraftPeepApp: App {
                 ForEach(Array(SidebarSection.main.enumerated()), id: \.element) { index, section in
                     Button(section.title) { model.section = section }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                }
+                Divider()
+                ForEach(Array(StoryLayout.allCases.enumerated()), id: \.element) { index, layout in
+                    Button("As \(layout.title)") { model.layout = layout }
+                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .option])
+                        .disabled(model.section == .radar)
                 }
             }
             CommandMenu("Story") {
@@ -69,6 +77,8 @@ struct CraftPeepApp: App {
 
         Settings {
             SettingsView(model: model, updater: updater)
+                .environment(\.imageStore, model.images)
+                .environment(\.widgetPicture, model.widgetPictureProvider)
         }
     }
 
@@ -77,15 +87,15 @@ struct CraftPeepApp: App {
         switch badgeStyle {
         case .number:
             // The count is part of the label so VoiceOver reads it.
-            Label(count > 0 ? "\(count)" : "", systemImage: count > 0 ? "newspaper.fill" : "newspaper")
+            Label { Text(count > 0 ? "\(count)" : "") } icon: { Image("MenuBarIcon") }
                 .labelStyle(.titleAndIcon)
                 .accessibilityLabel("CraftPeep, \(count) unread top stories")
         case .dot:
-            Label(count > 0 ? "•" : "", systemImage: count > 0 ? "newspaper.fill" : "newspaper")
+            Label { Text(count > 0 ? "•" : "") } icon: { Image("MenuBarIcon") }
                 .labelStyle(.titleAndIcon)
                 .accessibilityLabel(count > 0 ? "CraftPeep, unread top stories" : "CraftPeep, all caught up")
         case .hidden:
-            Image(systemName: "newspaper")
+            Image("MenuBarIcon")
                 .accessibilityLabel("CraftPeep")
         }
     }

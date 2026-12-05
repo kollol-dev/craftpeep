@@ -208,6 +208,15 @@ struct StoryListView: View {
                     }
                 }
                 ToolbarItem {
+                    Picker("Layout", selection: $model.layout) {
+                        ForEach(StoryLayout.allCases) { layout in
+                            Label(layout.title, systemImage: layout.symbol).tag(layout)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .help("Show stories as a list or as cards with pictures (Option-Command-1, Option-Command-2)")
+                }
+                ToolbarItem {
                     Menu {
                         Button("All Kinds") { model.kindFilter = [] }
                             .disabled(model.kindFilter.isEmpty)
@@ -260,6 +269,8 @@ struct StoryListView: View {
             ContentUnavailableView("Cannot start", systemImage: "exclamationmark.triangle", description: Text(error))
         } else if model.stories.isEmpty {
             emptyState
+        } else if model.layout == .cards {
+            StoryCardsView(model: model, rowMenu: { AnyView(rowMenu($0)) })
         } else {
             List(selection: $model.selection) {
                 if model.section == .overview, model.searchText.isEmpty, let digest = model.digest {
@@ -281,26 +292,7 @@ struct StoryListView: View {
                 }
             }
             .listStyle(.inset)
-            .onKeyPress(characters: CharacterSet(charactersIn: "jkmnsfor "), phases: .down) { press in
-                // Single keys act only while the list has focus, so typing in the search field is unaffected.
-                guard press.modifiers.subtracting(.shift).isEmpty else { return .ignored }
-                switch press.characters.lowercased() {
-                case "j": model.selectNext()
-                case "k": model.selectPrevious()
-                case "n", " ": model.selectNextUnread()
-                case "m": Task { await model.toggleReadSelected() }
-                case "s": Task { await model.toggleSaved() }
-                case "f": Task { await model.toggleFavourite() }
-                case "o": model.openSelected()
-                case "r": Task { await model.refresh() }
-                default: return .ignored
-                }
-                return .handled
-            }
-            .onKeyPress(.return) {
-                model.openSelected()
-                return .handled
-            }
+            .modifier(StoryKeys(model: model))
         }
     }
 
@@ -387,8 +379,37 @@ struct StoryListView: View {
     }
 }
 
+/// The single-key shortcuts of the story list, shared by the list and the cards. They act only while
+/// the stories have focus, so typing in the search field is unaffected.
+struct StoryKeys: ViewModifier {
+    let model: AppModel
+
+    func body(content: Content) -> some View {
+        content
+            .onKeyPress(characters: CharacterSet(charactersIn: "jkmnsfor "), phases: .down) { press in
+                guard press.modifiers.subtracting(.shift).isEmpty else { return .ignored }
+                switch press.characters.lowercased() {
+                case "j": model.selectNext()
+                case "k": model.selectPrevious()
+                case "n", " ": model.selectNextUnread()
+                case "m": Task { await model.toggleReadSelected() }
+                case "s": Task { await model.toggleSaved() }
+                case "f": Task { await model.toggleFavourite() }
+                case "o": model.openSelected()
+                case "r": Task { await model.refresh() }
+                default: return .ignored
+                }
+                return .handled
+            }
+            .onKeyPress(.return) {
+                model.openSelected()
+                return .handled
+            }
+    }
+}
+
 /// A plain count of the last day. Says what it is; nothing here is written by a model.
-private struct DigestView: View {
+struct DigestView: View {
     let digest: DailyDigest
     var topics: [DevelopingTopic] = []
     var onTopic: (DevelopingTopic) -> Void = { _ in }
@@ -440,7 +461,7 @@ private struct DigestView: View {
 }
 
 /// The way into the AI briefing from Overview: open it if written, offer to write it if not.
-private struct BriefingRow: View {
+struct BriefingRow: View {
     let model: AppModel
 
     var body: some View {
@@ -489,11 +510,12 @@ struct StoryRow: View {
     private var story: ClusterSummary { item.summary }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.row) {
+        HStack(alignment: .top, spacing: Spacing.row) {
             // Unread marker: a shape, so it does not depend on colour or weight alone.
             Circle()
                 .fill(story.isRead ? Color.clear : Color.accentColor)
                 .frame(width: 7, height: 7)
+                .padding(.top, 6)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: Spacing.tight) {
@@ -525,6 +547,16 @@ struct StoryRow: View {
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
                 }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // A thumbnail only when the feed has a picture: rows without one stay dense.
+            if density != .compact, let address = story.imageURL {
+                FeedPicture(address: address, points: 72) {
+                    Color.source(story.sourceNames.first ?? "?").opacity(0.15)
+                }
+                .frame(width: 72, height: 54)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .opacity(story.isRead ? 0.6 : 1)
             }
         }
         .padding(.vertical, density.rowPadding)

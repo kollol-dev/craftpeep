@@ -237,6 +237,8 @@ private struct Store {
         first.style = "tinted"
         first.tint = "orange"
         first.settings["subject"] = .string("all")
+        first.displays = "all"
+        first.placements = ["37D8832A-2D66-02CA-B9F7-8F30A301B230": [10, 20.5], "other": [-1440, 0]]
         try await repository.save(first)
         #expect(try await repository.allInstances().first == first)
 

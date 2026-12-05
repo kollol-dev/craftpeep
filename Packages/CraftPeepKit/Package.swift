@@ -9,7 +9,7 @@ let package = Package(
             name: "CraftPeepKit",
             targets: [
                 "Domain", "Persistence", "Ingestion", "Intelligence", "AI", "WidgetBuilder",
-                "WidgetSpec", "WidgetExpr", "WidgetRuntime", "WidgetRender"
+                "WidgetSpec", "WidgetExpr", "WidgetRuntime", "WidgetRender", "Images"
             ]
         )
     ],
@@ -34,6 +34,7 @@ let package = Package(
             resources: [.process("Resources")]
         ),
         .target(name: "AI", dependencies: ["Domain"]),
+        .target(name: "Images", dependencies: ["Ingestion"]),
         .target(name: "WidgetSpec"),
         .target(name: "WidgetExpr"),
         .target(
@@ -47,10 +48,11 @@ let package = Package(
         .testTarget(name: "WidgetSpecTests", dependencies: ["WidgetSpec"]),
         .testTarget(
             name: "IngestionTests",
-            dependencies: ["Ingestion", "Persistence", "Domain"],
+            dependencies: ["Ingestion", "Persistence", "Domain", .product(name: "GRDB", package: "GRDB.swift")],
             resources: [.copy("Fixtures")]
         ),
         .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain"]),
+        .testTarget(name: "ImagesTests", dependencies: ["Images", "Ingestion", "Domain"]),
         .testTarget(
             name: "WidgetRuntimeTests",
             dependencies: ["WidgetRuntime", "WidgetRender", "WidgetSpec", "WidgetExpr", "Intelligence", "Persistence", "Domain"]
