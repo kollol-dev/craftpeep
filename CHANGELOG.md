@@ -2,7 +2,7 @@
 
 Significant changes, newest first.
 
-## Unreleased
+## 0.3.2 — 5 December 2026
 
 ### Changed
 
