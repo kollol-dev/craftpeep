@@ -1,6 +1,6 @@
 # CraftPeep Widget Spec v0.2 (draft)
 
-> **What runs today.** The app loads spec 0.1 and 0.2 files. It resolves `static`, `time` and `query` sources; `http`, `rss`, `system` and `ai` sources are declared here but deliberately not run. It draws `vstack`, `hstack`, `zstack`, `spacer`, `divider`, `text`, `number`, `icon`, `badge`, `button` and `list`; `image`, `progress` and `chart` are not drawn yet. The `commands` and `files` permissions from the first draft are refused. Two widgets ship: News List and Rising Repositories.
+> **What runs today.** The app loads spec 0.1 and 0.2 files. It resolves `static`, `time` and `query` sources; `http`, `rss`, `system` and `ai` sources are declared here but deliberately not run. It draws `vstack`, `hstack`, `zstack`, `spacer`, `divider`, `text`, `number`, `icon`, `badge`, `button`, `list` and `image`; `progress` and `chart` are not drawn yet. Lists are lazy and the desktop window scrolls when content is taller than the widget. The `commands` and `files` permissions from the first draft are refused. Seven widgets ship: News List, Top Story, Developing Topics, New Models, Search Trends, Read Later and Rising Repositories.
 
 A widget is **one JSON file**. Every authoring method (AI builder, visual builder, spec editor, hand-written files) produces and edits this same format. The Mac app renders it with SwiftUI; the iPhone app can later render the same file through WidgetKit.
 
@@ -35,7 +35,7 @@ Files in this folder:
 
 | Type | What it does | Notes |
 |---|---|---|
-| `query` | Read from CraftPeep's local store | Spec 0.2. `from: "repositories"` takes `where.language` and exposes `fullName`, `owner`, `name`, `description`, `url`, `language`, `stars`, `starsPerDay`, `growth`, `isMeasured`. `from: "stories"`, optional `where` (`view`, `subject`, `entities`, `kinds`, `sinceHours`, `saved`). `view` is `overview` (ranked), `ai` (ranked, AI subject), `latest` (newest, 14 days), `saved`, or `folder:Name` (newest from that folder's sources, 14 days); a widget whose settings include `view` gets the header menu for switching it, `sort` (`rank` or `latest`), `limit` up to 50. Needs no permission and makes no network request. Each story exposes `headline`, `excerpt`, `url`, `discussionURL`, `source`, `sources`, `sourceCount`, `kind`, `kindSymbol`, `support`, `publishedAt`, `points`, `comments`, `isRead`, `isSaved`, and `monogram` and `sourceColor` (a stable colour per source) for a source tile. Repositories also expose `monogram` and `sourceColor`. |
+| `query` | Read from CraftPeep's local store | Spec 0.2. `from: "repositories"` takes `where.language` and exposes `fullName`, `owner`, `name`, `description`, `url`, `language`, `stars`, `starsPerDay`, `growth`, `isMeasured`. `from: "topics"` exposes the developing topics (at most 20): `label`, `stories`, `sources`, `surge`, `monogram`, `headline`, `url`. `from: "stories"`, optional `where` (`view`, `subject`, `entities`, `kinds`, `sinceHours`, `saved`). `view` is `overview` (ranked), `ai` (ranked, AI subject), `latest` (newest, 14 days), `saved`, or `folder:Name` (newest from that folder's sources, 14 days); a widget whose settings include `view` gets the header menu for switching it, `sort` (`rank` or `latest`), `limit` up to 50. Needs no permission and makes no network request. Each story exposes `headline`, `excerpt`, `url`, `discussionURL`, `source`, `sources`, `sourceCount`, `kind`, `kindSymbol`, `support`, `publishedAt`, `points`, `comments`, `isRead`, `isSaved`, `image` (a picture reference, or missing), `imageIsWide`, and `monogram` and `sourceColor` (a stable colour per source) for a source tile. Repositories also expose `monogram` and `sourceColor`. |
 | `static` | Literal value | For lookup tables and constants. |
 | `time` | Current date and time | Exposes `.date`. |
 | `http` | GET a JSON endpoint | Host must be in `permissions.network`. `path` picks a sub-object, `map` reshapes, `each` fans out one request per array element. |
@@ -48,7 +48,7 @@ All sources accept `refresh`. The runtime only refreshes sources for widgets tha
 ## Components
 
 Layout: `vstack`, `hstack`, `zstack`, `spacer`, `divider`.
-Content: `text`, `number`, `image`, `icon`, `badge`, `progress` (ring or bar), `chart` (line, area, sparkline, columns).
+Content: `text`, `number`, `image` (its `url` must be a picture reference from the widget's data, such as `{{ s.image }}`; any other address is refused at validation; `height` sets its height), `icon`, `badge`, `progress` (ring or bar), `chart` (line, area, sparkline, columns).
 Structure: `list` (repeat a template over an array; the template sees `index`, starting at 0), `button`.
 
 Any component can take `width` and `height` in points (0 to 600). Text takes `design`: `default`, `rounded`, `serif` or `monospaced`.

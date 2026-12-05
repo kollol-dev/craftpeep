@@ -97,6 +97,16 @@ ADR-001 to ADR-011 were **Accepted** by the owner on 10 November 2026. ADR-012 o
 - Licence: **MIT** (owner's choice, 5 December 2026). Anyone may fork, including closed forks. The owner can still sell a build of their own code; outside contributions arrive under MIT too, so a later paid version would include them on those terms.
 - Releases are unsigned (no paid Apple Developer Program). Testers confirm the first install once in System Settings → Privacy & Security; Sparkle updates, signed with the project's EdDSA key, need no further step.
 
+## ADR-013 Pictures only from feeds, referenced indirectly in widgets
+
+**Status.** Accepted (owner approved the 0.3.0 design, 5 December 2026).
+
+**Decision.** Show only the pictures feeds themselves name. Never fetch an article page for its `og:image`. Load pictures in the interface, never in the refresh path, through one `ImageStore` with fixed limits. Widget files see a `picture:<clusterID>` reference, never an address.
+
+**Why.** Fetching article pages is scraping by another name (invariant 9), doubles requests to publishers and is fragile. Feed pictures cover about half of all items, enough for cards to work. Indirect references keep the widget format unable to make the app contact a host of its choosing.
+
+**Consequences.** Sources without feed pictures (Google News search feeds, Product Hunt, Hacker News) show the source's tile; cards without a picture show the excerpt instead of an empty box.
+
 ## Resolved questions
 
 1. Sold, distributed or personal? Free and open source; paid version possibly later (ADR-012).

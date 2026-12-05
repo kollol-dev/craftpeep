@@ -301,11 +301,16 @@ Prompted by the December encryption scare: the store held BBC, Guardian, Wired, 
 
 Not checked by operating the app: the sidebar's Developing group and rename (snapshot mode leaves the sidebar blank), and that notifications appear (they need the owner to allow them once).
 
-### 0.3.0: images, cards and widgets — planned
+### 0.3.0: images, cards and widgets — complete (5 December 2026)
 
-- [ ] Feed-provided images only (no article page fetching), cached and size-capped, switchable off; a Cards layout
-- [ ] Scrollable widgets with lazy loading; show on this display or all displays, on every Space
-- [ ] New widgets (Developing topics, New models, Search trends, Top story, Read Later) and more options
+- [x] Feed-provided images only (no article page fetching), schema v13. Live catalogue: 634 of 1,178 items with a picture, 0 sources failing; owner's store: 112 of 675 clusters in the last day
+- [x] `ImageStore`: https only, 5 MB and 12,000 px caps, raster only, thumbnail decoding, memory and 200 MB disk caches; Settings → Pictures (Always, Only for the story I open, Never) with stored size and Remove All
+- [x] List and Cards layouts, remembered per view (⌥⌘1, ⌥⌘2); Overview as a front page: digest, developing topics, the top story large, then cards; thumbnails in list rows and a picture in the detail pane
+- [x] Widgets: `image` node limited to picture references, lazy lists, scrolling; Show On This Display or All Displays (schema v14)
+- [x] New widgets: Top Story, Developing Topics (`topics` collection), New Models, Search Trends, Read Later; News List gains pictures and a pictures setting
+- [ ] Per-folder rows of cards on the Overview front page (proposed, not built)
+
+Not checked by operating the app: trackpad scrolling inside a desktop widget, All Displays on a second monitor, and the sidebar (snapshot mode leaves it blank). Checked by snapshot: Overview cards with the hero picture, the large News List with pictures, Developing Topics and New Models widgets.
 
 ### M7 Desktop experience
 

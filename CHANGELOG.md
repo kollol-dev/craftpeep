@@ -2,6 +2,21 @@
 
 Significant changes, newest first.
 
+## 0.3.0 — 5 December 2026
+
+### Added
+
+- Pictures. Stories show the picture their feed provides, on cards, in list rows and in the story pane. CraftPeep never visits article pages to find one. Pictures load over https only, are size-capped, shrunk to the size drawn and cached. Settings → General → Pictures: Always, Only for the story I open, or Never, with the space used and Remove All.
+- Cards. Any view can be a list or cards (View menu, ⌥⌘1 and ⌥⌘2, or the toolbar), remembered per view. In cards, Overview is a front page: the digest and developing topics, the top story large, then the rest.
+- Five new desktop widgets: Top Story, Developing Topics, New Models, Search Trends and Read Later. News List can show pictures.
+- Widgets scroll when their stories do not fit, and load rows as they appear.
+- Show On → All Displays puts a copy of a widget on every connected display; each copy remembers where you put it.
+
+### Changed
+
+- Stored stories are read again once after updating so they get their pictures; the first refresh takes longer.
+- More quantised model copies are left out of New AI Models.
+
 ## 0.2.0 — 5 December 2026
 
 ### Added
