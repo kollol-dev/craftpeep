@@ -895,8 +895,7 @@ final class AppModel {
     var widgetPictureProvider: WidgetPictureProvider {
         WidgetPictureProvider { [weak self] reference, points in
             let cover = self?.widgetCovers[reference]
-            let id = Int64(reference.split(separator: ":").last ?? "") ?? 0
-            let placeholder = StoryCover(source: cover?.source ?? "", symbol: cover?.symbol, seed: id)
+            let placeholder = StoryCover(source: cover?.source ?? "", symbol: cover?.symbol)
             if let address = self?.widgetPictures[reference] {
                 return AnyView(FeedPicture(address: address, points: points) { placeholder })
             }

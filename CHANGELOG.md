@@ -2,6 +2,13 @@
 
 Significant changes, newest first.
 
+## Unreleased
+
+### Changed
+
+- A new app icon, the CraftPeep "C" with an eye, and a matching menu bar icon.
+- Stories without a picture show CraftPeep's own artwork, with the source and kind of story in a corner, instead of a coloured pattern.
+
 ## 0.3.1 — 5 December 2026
 
 ### Added

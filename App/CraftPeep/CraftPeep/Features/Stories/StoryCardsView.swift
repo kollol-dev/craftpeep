@@ -115,7 +115,7 @@ private struct CardPicture: View {
 
     private var isSmall: Bool { (story.imageWidth ?? 600) < 400 }
     private var source: String { story.sourceNames.first ?? "?" }
-    private var cover: StoryCover { StoryCover(source: source, symbol: story.kind?.symbol, seed: story.id) }
+    private var cover: StoryCover { StoryCover(source: source, symbol: story.kind?.symbol) }
 
     var body: some View {
         Color.clear
