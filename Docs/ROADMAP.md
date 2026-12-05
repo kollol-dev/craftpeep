@@ -312,6 +312,15 @@ Not checked by operating the app: the sidebar's Developing group and rename (sna
 
 Not checked by operating the app: trackpad scrolling inside a desktop widget, All Displays on a second monitor, and the sidebar (snapshot mode leaves it blank). Checked by snapshot: Overview cards with the hero picture, the large News List with pictures, Developing Topics and New Models widgets.
 
+### 0.3.1: icon, covers and app usage — complete (5 December 2026)
+
+- [x] App icon and menu bar icon
+- [x] Generated covers for stories without a picture
+- [x] App Usage widget with Free Memory and Clear Pictures; automatic freeing on memory pressure, a picture cache limit, removal after 30 days unused
+- [x] Layout fixes: cards spilling past their column, cut widget rows, half-width row labels, Read Later's empty message
+
+Not checked by operating the app: the icon in the Dock and Finder, the menu bar icon, and pressing the App Usage buttons on a desktop widget.
+
 ### M7 Desktop experience
 
 - [ ] Multi-display placement, saved layouts, always-on-top, stacks if still wanted
