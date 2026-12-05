@@ -9,7 +9,8 @@
 # signed ad hoc by Xcode, as every local build is, so the sandbox entitlements can be checked.
 #
 # Environment:
-#   VERIFY_WORK_DIR   where build products and logs go (default: a new temporary folder)
+#   VERIFY_WORK_DIR   where build products and logs go, kept afterwards (default: a temporary
+#                     folder, removed when every check passes and kept with its logs otherwise)
 #   VERIFY_BASE       ref whose migrations count as shipped (default: the newest v* tag)
 #
 # Runs every selected check, prints a summary, and exits non-zero if any check failed.
@@ -30,13 +31,34 @@ for arg in "$@"; do
 done
 
 APP_NAME="CraftPeep"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 PROJECT="App/${APP_NAME}/${APP_NAME}.xcodeproj"
-WORK="${VERIFY_WORK_DIR:-$(mktemp -d -t craftpeep-verify)}"
+WORK="${VERIFY_WORK_DIR:-}"
+OWN_WORK=0
+if [ -z "$WORK" ]; then
+  WORK="$(mktemp -d -t craftpeep-verify)"
+  OWN_WORK=1
+fi
 DERIVED="${WORK}/derived"
 mkdir -p "$WORK"
 
 RESULTS=()
 FAILED=0
+
+# A Release build is over a gigabyte; do not leave one behind in a temporary folder.
+cleanup() {
+  if [ "$OWN_WORK" -eq 1 ]; then
+    if [ "$FAILED" -eq 0 ]; then
+      # Building registers the app with Launch Services; forget it so Open With lists one CraftPeep.
+      local app="${DERIVED}/Build/Products/Release/${APP_NAME}.app"
+      [ -d "$app" ] && "$LSREGISTER" -u "$app" 2>/dev/null || true
+      rm -rf "$WORK"
+    else
+      echo "Logs kept in ${WORK}" >&2
+    fi
+  fi
+}
+trap cleanup EXIT
 
 # step <name> <command...>: runs a check, records PASS or FAIL, and carries on.
 step() {
