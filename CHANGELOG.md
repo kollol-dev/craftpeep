@@ -2,6 +2,12 @@
 
 Significant changes, newest first.
 
+## 0.3.4 — 5 December 2026
+
+### Changed
+
+- No visible changes. Every change is now checked before release: the tests, a clean build, upgrading from databases made by older versions, and the contents of the download (including that the app stays sandboxed).
+
 ## 0.3.3 — 5 December 2026
 
 ### Added

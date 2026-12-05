@@ -51,7 +51,7 @@ let package = Package(
             dependencies: ["Ingestion", "Persistence", "Domain", .product(name: "GRDB", package: "GRDB.swift")],
             resources: [.copy("Fixtures")]
         ),
-        .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain"]),
+        .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain", .product(name: "GRDB", package: "GRDB.swift")]),
         .testTarget(name: "ImagesTests", dependencies: ["Images", "Ingestion", "Domain"]),
         .testTarget(
             name: "WidgetRuntimeTests",
