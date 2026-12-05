@@ -212,7 +212,10 @@ func rising(_ id: Int64, _ name: String, language: String?, stars: Int, measured
 
     @Test func everyBundledWidgetIsValidAndNeedsNoPermissions() throws {
         let all = try BundledWidgets.all()
-        #expect(all.map(\.id) == ["com.craftpeep.news-list", "com.craftpeep.repository-list"])
+        #expect(all.map(\.id) == [
+            "com.craftpeep.news-list", "com.craftpeep.top-story", "com.craftpeep.developing-topics", "com.craftpeep.new-models",
+            "com.craftpeep.search-trends", "com.craftpeep.read-later", "com.craftpeep.repository-list"
+        ])
         for definition in all {
             #expect(definition.validate().isEmpty, "\(definition.id)")
             #expect(definition.permissions == nil)
@@ -489,5 +492,67 @@ func rising(_ id: Int64, _ name: String, language: String?, stars: Int, measured
             #expect(texts(result.root) == ["Still drawn"])
             #expect(result.issues.contains { $0.contains("picture from the widget's data") }, "\(address)")
         }
+    }
+}
+
+struct FakeTopics: WidgetTopicSource {
+    var topics: [WidgetTopic]
+    func topics(limit: Int) async throws -> [WidgetTopic] { Array(topics.prefix(limit)) }
+}
+
+@Suite struct NewBundledWidgetTests {
+    func definition(_ id: String) throws -> WidgetDefinition {
+        try #require(try BundledWidgets.all().first { $0.id == id })
+    }
+
+    @Test(arguments: ["com.craftpeep.top-story", "com.craftpeep.new-models", "com.craftpeep.search-trends", "com.craftpeep.read-later"])
+    func storyWidgetsDrawEverySizeWithoutIssues(_ id: String) async throws {
+        let widget = try definition(id)
+        var first = story(1, "Lead story", sources: ["Blog", "Wire"], kind: .shipping)
+        first.imageURL = "https://img.example/lead.jpg"
+        first.imageWidth = 1200
+        let snapshot = await WidgetRuntime.resolve(widget, source: FakeStories([first, story(2, "Second")]), subjects: subjects, now: now)
+        #expect(snapshot.issues.isEmpty)
+        for size in [WidgetSize.small, .medium, .large] {
+            let result = RenderTree.build(widget, size: size, scope: snapshot.scope, context: ExprContext(now: now))
+            #expect(result.issues.isEmpty, "\(id) \(size)")
+            #expect(texts(result.root).contains("Lead story"), "\(id) \(size)")
+        }
+    }
+
+    @Test func eachListWidgetStartsOnItsOwnList() async throws {
+        for (id, view) in [("com.craftpeep.new-models", "folder:AI Models"), ("com.craftpeep.search-trends", "folder:Trends"),
+                           ("com.craftpeep.read-later", "saved"), ("com.craftpeep.top-story", "overview")] {
+            let source = FakeStories([story(1, "One")])
+            _ = await WidgetRuntime.resolve(try definition(id), source: source, subjects: subjects, now: now)
+            let request = try #require(await source.requests.first)
+            switch view {
+            case "saved": #expect(request.filter.keptOnly, "\(id)")
+            case "overview": #expect(request.ranked, "\(id)")
+            default: #expect(request.filter.folder == String(view.dropFirst(7)), "\(id)")
+            }
+        }
+    }
+
+    @Test func developingTopicsShowCountsAndOpenTheLeadStory() async throws {
+        let widget = try definition("com.craftpeep.developing-topics")
+        let topics = FakeTopics(topics: [
+            WidgetTopic(label: "Encryption", storyCount: 8, sourceCount: 7, surge: 5.26, headline: "Researchers dispute RSA claim", url: "https://example.com/rsa"),
+            WidgetTopic(label: "Chips", storyCount: 6, sourceCount: 6, surge: 4, headline: nil, url: nil)
+        ])
+        let snapshot = await WidgetRuntime.resolve(widget, source: FakeStories([]), topics: topics, subjects: subjects, now: now)
+        #expect(snapshot.issues.isEmpty)
+        #expect(!snapshot.hasNoResults)
+        let result = RenderTree.build(widget, size: .medium, scope: snapshot.scope, context: ExprContext(now: now))
+        #expect(result.issues.isEmpty)
+        #expect(texts(result.root) == [
+            "Encryption", "8 stories from 7 sources · 5.3× usual", "Researchers dispute RSA claim",
+            "Chips", "6 stories from 6 sources · 4× usual"
+        ])
+
+        let none = await WidgetRuntime.resolve(widget, source: FakeStories([]), topics: FakeTopics(topics: []), subjects: subjects, now: now)
+        #expect(none.hasNoResults)
+        let missing = await WidgetRuntime.resolve(widget, source: FakeStories([]), subjects: subjects, now: now)
+        #expect(missing.issues == ["data.topics: topics are not available here"])
     }
 }

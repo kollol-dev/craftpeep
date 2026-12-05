@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import Domain
+import WidgetRuntime
 import WidgetSpec
 import SwiftUI
 import WidgetRender
@@ -46,7 +47,7 @@ enum DebugSnapshot {
                         show(
                             DesktopWidgetContent(
                                 state: state, name: definition.name,
-                                header: WidgetHeader(title: definition.hasViewSetting ? "Overview" : definition.name,
+                                header: WidgetHeader(title: definition.hasViewSetting ? WidgetViews.label(for: Self.defaultView(definition)) : definition.name,
                                                      symbol: definition.symbol ?? "square", options: definition.hasViewSetting ? model.widgetViewOptions : [],
                                                      selected: "overview", onSettings: {}),
                                 perform: { _ in }
@@ -81,6 +82,11 @@ enum DebugSnapshot {
     private static var extraWindows: [NSWindow] = []
 
     private static weak var model: AppModel?
+
+    private static func defaultView(_ definition: WidgetDefinition) -> String {
+        if case .string(let view)? = definition.settings?.first(where: { $0.key == "view" })?.defaultValue { return view }
+        return "overview"
+    }
 
     private static func show(_ view: some View, title: String, size: NSSize) {
         // A fixed-size window with a plain hosting view. Letting the hosting controller size the

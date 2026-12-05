@@ -810,13 +810,32 @@ final class AppModel {
         }
     }
 
+    /// The topics already detected, each with its best-covered story to open.
+    private struct DetectedTopics: WidgetTopicSource {
+        let topics: [WidgetTopic]
+        func topics(limit: Int) async throws -> [WidgetTopic] { Array(topics.prefix(limit)) }
+    }
+
+    private func widgetTopics() async -> [WidgetTopic] {
+        guard let services else { return [] }
+        let leads = Set(developingTopics.compactMap(\.clusterIDs.first))
+        let summaries = (try? await services.clusters.summaries(StoryFilter(since: .distantPast, clusterIDs: leads))) ?? []
+        return developingTopics.map { topic in
+            let lead = summaries.first { $0.id == topic.clusterIDs.first }
+            return WidgetTopic(label: topic.label, storyCount: topic.recentCount, sourceCount: topic.reporterCount,
+                               surge: topic.surge, headline: lead?.headline, url: lead?.url)
+        }
+    }
+
     private func resolve(_ definition: WidgetDefinition, settings: [String: WidgetSettingValue], size: WidgetSize) async -> (DesktopWidgetState, [String: Int64]) {
         guard let services else { return (.failed("CraftPeep is not running."), [:]) }
+        let usesTopics = definition.data?.values.contains { $0.from == "topics" } == true
         let snapshot = await WidgetRuntime.resolve(
             definition,
             settings: WidgetRuntime.values(settings),
             source: StoreStories(intelligence: services.intelligence),
             repositories: StoreRepositories(store: services.repositories),
+            topics: DetectedTopics(topics: usesTopics ? await widgetTopics() : []),
             subjects: ["ai": Subjects.ai]
         )
         widgetPictures.merge(snapshot.pictures) { _, new in new }
@@ -834,7 +853,9 @@ final class AppModel {
         if let issue = snapshot.issues.first ?? result.issues.first {
             return (.failed(issue), links)
         } else if snapshot.hasNoResults {
-            return (.empty(usesRepositories ? "No repositories match yet." : "No stories in the last three days."), links)
+            let message = usesTopics ? "Nothing is developing right now. A topic appears when many separate stories suddenly mention it."
+                : usesRepositories ? "No repositories match yet." : "No stories here in the last three days."
+            return (.empty(message), links)
         } else if let root = result.root {
             var asOf = lastUpdated
             if usesRepositories {

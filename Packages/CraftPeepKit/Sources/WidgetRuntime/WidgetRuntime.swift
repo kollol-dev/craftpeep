@@ -15,6 +15,31 @@ public protocol WidgetRepositorySource: Sendable {
     func repositories(language: String?, limit: Int) async throws -> [RisingRepository]
 }
 
+/// A developing topic as a widget sees it: plain values, with its best-covered story to open.
+public struct WidgetTopic: Sendable, Equatable {
+    public var label: String
+    public var storyCount: Int
+    public var sourceCount: Int
+    /// How many times its usual rate.
+    public var surge: Double
+    public var headline: String?
+    public var url: String?
+
+    public init(label: String, storyCount: Int, sourceCount: Int, surge: Double, headline: String?, url: String?) {
+        self.label = label
+        self.storyCount = storyCount
+        self.sourceCount = sourceCount
+        self.surge = surge
+        self.headline = headline
+        self.url = url
+    }
+}
+
+/// Where topics come from; the host supplies the ones the app has already detected.
+public protocol WidgetTopicSource: Sendable {
+    func topics(limit: Int) async throws -> [WidgetTopic]
+}
+
 /// Everything a widget needs to draw itself at one moment. Inert data: holding it does no work.
 public struct WidgetSnapshot: Sendable, Equatable {
     /// `data`, `settings` and `now`, as the widget's expressions see them.
@@ -33,7 +58,7 @@ public struct WidgetSnapshot: Sendable, Equatable {
 
 /// The widgets shipped with the app. Each is an ordinary widget file; its settings are what a user adjusts.
 public enum BundledWidgets {
-    static let files = ["news-list", "repository-list"]
+    static let files = ["news-list", "top-story", "developing-topics", "new-models", "search-trends", "read-later", "repository-list"]
 
     /// Every bundled widget, in the order the gallery shows them.
     public static func all() throws -> [WidgetDefinition] {
@@ -115,6 +140,7 @@ public enum WidgetRuntime {
         settings overrides: [String: ExprValue] = [:],
         source: any WidgetStorySource,
         repositories: (any WidgetRepositorySource)? = nil,
+        topics: (any WidgetTopicSource)? = nil,
         subjects: [String: StoryFilter.Subject],
         now: Date = Date()
     ) async -> WidgetSnapshot {
@@ -152,6 +178,18 @@ public enum WidgetRuntime {
                 } catch {
                     data[name] = .array([])
                     issues.append("data.\(name): \((error as? QueryError)?.message ?? "could not read repositories")")
+                }
+            case .query where dataSource.from == "topics":
+                queried = true
+                do {
+                    guard let topics else { throw QueryError(message: "topics are not available here") }
+                    let limit = min(max(dataSource.limit ?? defaultQueryLimit, 1), 20)
+                    let found = try await topics.topics(limit: limit)
+                    foundStories = foundStories || !found.isEmpty
+                    data[name] = .array(found.prefix(limit).map(value))
+                } catch {
+                    data[name] = .array([])
+                    issues.append("data.\(name): \((error as? QueryError)?.message ?? "could not read topics")")
                 }
             case .query:
                 queried = true
@@ -281,6 +319,18 @@ public enum WidgetRuntime {
     }
 
     static func pictureReference(_ story: ClusterSummary) -> String { "picture:\(story.id)" }
+
+    static func value(_ topic: WidgetTopic) -> ExprValue {
+        .object([
+            "label": .string(topic.label),
+            "stories": .number(Double(topic.storyCount)),
+            "sources": .number(Double(topic.sourceCount)),
+            "surge": .number((topic.surge * 10).rounded() / 10),
+            "monogram": .string(monogram(topic.label)),
+            "headline": topic.headline.map(ExprValue.string) ?? .null,
+            "url": topic.url.map(ExprValue.string) ?? .null
+        ])
+    }
 
     /// What a widget's expressions can read about a repository.
     static func value(_ item: RisingRepository, now: Date) -> ExprValue {

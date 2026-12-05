@@ -1,0 +1,197 @@
+{
+  "spec": "0.2",
+  "id": "com.craftpeep.developing-topics",
+  "name": "Developing",
+  "symbol": "flame",
+  "description": "Subjects suddenly in many separate stories, such as an encryption scare. Found by rules, not AI.",
+  "version": "1.0.0",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": [],
+  "data": {
+    "topics": {
+      "type": "query",
+      "from": "topics",
+      "limit": 5
+    }
+  },
+  "view": {
+    "small": {
+      "type": "vstack",
+      "padding": 12,
+      "spacing": 0,
+      "align": "leading",
+      "children": [
+        {
+          "type": "list",
+          "each": "{{ data.topics }}",
+          "as": "t",
+          "limit": 2,
+          "spacing": 12,
+          "item": {
+            "type": "hstack",
+            "spacing": 10,
+            "children": [
+              {
+                "type": "icon",
+                "symbol": "flame.fill",
+                "color": "#F76B15",
+                "size": "title"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{{ t.label }}",
+                    "weight": "bold",
+                    "lines": 1
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ t.stories }} stories from {{ t.sources }} sources · {{ t.surge }}× usual",
+                    "size": "caption",
+                    "color": "secondary",
+                    "lines": 1
+                  },
+                  {
+                    "type": "text",
+                    "when": "{{ t.headline }}",
+                    "text": "{{ t.headline }}",
+                    "size": "caption",
+                    "lines": 2,
+                    "action": {
+                      "type": "openURL",
+                      "value": "{{ t.url }}"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "default": {
+      "type": "vstack",
+      "padding": 12,
+      "spacing": 0,
+      "align": "leading",
+      "children": [
+        {
+          "type": "list",
+          "each": "{{ data.topics }}",
+          "as": "t",
+          "limit": 5,
+          "spacing": 12,
+          "item": {
+            "type": "hstack",
+            "spacing": 10,
+            "children": [
+              {
+                "type": "icon",
+                "symbol": "flame.fill",
+                "color": "#F76B15",
+                "size": "title"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{{ t.label }}",
+                    "weight": "bold",
+                    "lines": 1
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ t.stories }} stories from {{ t.sources }} sources · {{ t.surge }}× usual",
+                    "size": "caption",
+                    "color": "secondary",
+                    "lines": 1
+                  },
+                  {
+                    "type": "text",
+                    "when": "{{ t.headline }}",
+                    "text": "{{ t.headline }}",
+                    "size": "caption",
+                    "lines": 2,
+                    "action": {
+                      "type": "openURL",
+                      "value": "{{ t.url }}"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "large": {
+      "type": "vstack",
+      "padding": 14,
+      "spacing": 0,
+      "align": "leading",
+      "children": [
+        {
+          "type": "list",
+          "each": "{{ data.topics }}",
+          "as": "t",
+          "limit": 5,
+          "spacing": 12,
+          "item": {
+            "type": "hstack",
+            "spacing": 10,
+            "children": [
+              {
+                "type": "icon",
+                "symbol": "flame.fill",
+                "color": "#F76B15",
+                "size": "title"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{{ t.label }}",
+                    "weight": "bold",
+                    "lines": 1
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ t.stories }} stories from {{ t.sources }} sources · {{ t.surge }}× usual",
+                    "size": "caption",
+                    "color": "secondary",
+                    "lines": 1
+                  },
+                  {
+                    "type": "text",
+                    "when": "{{ t.headline }}",
+                    "text": "{{ t.headline }}",
+                    "size": "caption",
+                    "lines": 2,
+                    "action": {
+                      "type": "openURL",
+                      "value": "{{ t.url }}"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

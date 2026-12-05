@@ -1,0 +1,247 @@
+{
+  "spec": "0.2",
+  "id": "com.craftpeep.read-later",
+  "name": "Read Later",
+  "symbol": "bookmark.fill",
+  "description": "Stories you saved for later, newest first.",
+  "version": "1.0.0",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": [
+    {
+      "key": "view",
+      "type": "string",
+      "label": "Shows",
+      "default": "saved",
+      "help": "Overview, ai, latest, saved, or folder:Name. The menu in the widget's header sets this."
+    },
+    {
+      "key": "showPictures",
+      "type": "boolean",
+      "label": "Show pictures",
+      "default": true
+    }
+  ],
+  "data": {
+    "stories": {
+      "type": "query",
+      "from": "stories",
+      "where": {
+        "view": "{{ settings.view }}"
+      },
+      "limit": 30
+    }
+  },
+  "view": {
+    "small": {
+      "type": "vstack",
+      "padding": 12,
+      "spacing": 0,
+      "align": "leading",
+      "children": [
+        {
+          "type": "list",
+          "each": "{{ data.stories }}",
+          "as": "s",
+          "limit": 12,
+          "spacing": 11,
+          "item": {
+            "type": "hstack",
+            "spacing": 10,
+            "children": [
+              {
+                "type": "text",
+                "text": "{{ s.monogram }}",
+                "width": 22,
+                "height": 22,
+                "background": "{{ s.sourceColor }}",
+                "radius": 6,
+                "color": "#FFFFFF",
+                "size": "caption",
+                "weight": "bold",
+                "design": "rounded",
+                "align": "center",
+                "lines": 1,
+                "when": "{{ !(settings.showPictures && s.image) }}"
+              },
+              {
+                "type": "image",
+                "url": "{{ s.image }}",
+                "width": 52,
+                "height": 40,
+                "radius": 7,
+                "when": "{{ settings.showPictures && s.image }}"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{{ s.headline }}",
+                    "lines": 2,
+                    "weight": "medium",
+                    "color": "{{ s.isRead ? 'secondary' : 'primary' }}",
+                    "action": {
+                      "type": "openURL",
+                      "value": "{{ s.url }}"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ s.source }}{{ s.sourceCount > 1 ? ' +' + (s.sourceCount - 1) : '' }} · {{ ago(s.publishedAt) }}{{ s.points ? ' · ' + s.points + ' points' : '' }}",
+                    "size": "caption",
+                    "color": "secondary",
+                    "lines": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "default": {
+      "type": "vstack",
+      "padding": 12,
+      "spacing": 0,
+      "align": "leading",
+      "children": [
+        {
+          "type": "list",
+          "each": "{{ data.stories }}",
+          "as": "s",
+          "limit": 30,
+          "spacing": 11,
+          "item": {
+            "type": "hstack",
+            "spacing": 10,
+            "children": [
+              {
+                "type": "text",
+                "text": "{{ s.monogram }}",
+                "width": 22,
+                "height": 22,
+                "background": "{{ s.sourceColor }}",
+                "radius": 6,
+                "color": "#FFFFFF",
+                "size": "caption",
+                "weight": "bold",
+                "design": "rounded",
+                "align": "center",
+                "lines": 1,
+                "when": "{{ !(settings.showPictures && s.image) }}"
+              },
+              {
+                "type": "image",
+                "url": "{{ s.image }}",
+                "width": 52,
+                "height": 40,
+                "radius": 7,
+                "when": "{{ settings.showPictures && s.image }}"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{{ s.headline }}",
+                    "lines": 2,
+                    "weight": "medium",
+                    "color": "{{ s.isRead ? 'secondary' : 'primary' }}",
+                    "action": {
+                      "type": "openURL",
+                      "value": "{{ s.url }}"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ s.source }}{{ s.sourceCount > 1 ? ' +' + (s.sourceCount - 1) : '' }} · {{ ago(s.publishedAt) }}{{ s.points ? ' · ' + s.points + ' points' : '' }}",
+                    "size": "caption",
+                    "color": "secondary",
+                    "lines": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "large": {
+      "type": "vstack",
+      "padding": 14,
+      "spacing": 0,
+      "align": "leading",
+      "children": [
+        {
+          "type": "list",
+          "each": "{{ data.stories }}",
+          "as": "s",
+          "limit": 30,
+          "spacing": 11,
+          "item": {
+            "type": "hstack",
+            "spacing": 10,
+            "children": [
+              {
+                "type": "text",
+                "text": "{{ s.monogram }}",
+                "width": 22,
+                "height": 22,
+                "background": "{{ s.sourceColor }}",
+                "radius": 6,
+                "color": "#FFFFFF",
+                "size": "caption",
+                "weight": "bold",
+                "design": "rounded",
+                "align": "center",
+                "lines": 1,
+                "when": "{{ !(settings.showPictures && s.image) }}"
+              },
+              {
+                "type": "image",
+                "url": "{{ s.image }}",
+                "width": 52,
+                "height": 40,
+                "radius": 7,
+                "when": "{{ settings.showPictures && s.image }}"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "align": "leading",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{{ s.headline }}",
+                    "lines": 2,
+                    "weight": "medium",
+                    "color": "{{ s.isRead ? 'secondary' : 'primary' }}",
+                    "action": {
+                      "type": "openURL",
+                      "value": "{{ s.url }}"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ s.source }}{{ s.sourceCount > 1 ? ' +' + (s.sourceCount - 1) : '' }} · {{ ago(s.publishedAt) }}{{ s.points ? ' · ' + s.points + ' points' : '' }}",
+                    "size": "caption",
+                    "color": "secondary",
+                    "lines": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

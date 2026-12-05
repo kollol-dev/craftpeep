@@ -1,0 +1,299 @@
+{
+  "spec": "0.2",
+  "id": "com.craftpeep.top-story",
+  "name": "Top Story",
+  "symbol": "flame.fill",
+  "description": "The single most important story right now, large, with its picture.",
+  "version": "1.0.0",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "settings": [
+    {
+      "key": "view",
+      "type": "string",
+      "label": "Shows",
+      "default": "overview",
+      "help": "Overview, ai, latest, saved, or folder:Name. The menu in the widget's header sets this."
+    },
+    {
+      "key": "showPictures",
+      "type": "boolean",
+      "label": "Show pictures",
+      "default": true
+    }
+  ],
+  "data": {
+    "stories": {
+      "type": "query",
+      "from": "stories",
+      "where": {
+        "view": "{{ settings.view }}"
+      },
+      "limit": 1
+    }
+  },
+  "view": {
+    "small": {
+      "type": "vstack",
+      "padding": 12,
+      "spacing": 0,
+      "align": "leading",
+      "children": [
+        {
+          "type": "list",
+          "each": "{{ data.stories }}",
+          "as": "s",
+          "limit": 1,
+          "item": {
+            "type": "vstack",
+            "spacing": 8,
+            "align": "leading",
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 6,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{{ s.monogram }}",
+                    "width": 18,
+                    "height": 18,
+                    "background": "{{ s.sourceColor }}",
+                    "radius": 5,
+                    "color": "#FFFFFF",
+                    "size": "caption",
+                    "weight": "bold",
+                    "design": "rounded",
+                    "align": "center",
+                    "lines": 1
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ s.sourceCount > 1 ? s.source + ' and ' + (s.sourceCount - 1) + ' more' : s.source }}",
+                    "size": "caption",
+                    "weight": "medium",
+                    "color": "secondary",
+                    "lines": 1
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "badge",
+                    "when": "{{ s.kind }}",
+                    "text": "{{ s.kind }}",
+                    "color": "accent"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "{{ s.headline }}",
+                "size": "title",
+                "weight": "bold",
+                "lines": 4,
+                "color": "{{ s.isRead ? 'secondary' : 'primary' }}",
+                "action": {
+                  "type": "openURL",
+                  "value": "{{ s.url }}"
+                }
+              },
+              {
+                "type": "text",
+                "text": "{{ ago(s.publishedAt) }}{{ s.sourceCount > 1 ? ' · ' + s.sourceCount + ' sources' : '' }}",
+                "size": "caption",
+                "color": "secondary",
+                "lines": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "default": {
+      "type": "vstack",
+      "padding": 12,
+      "spacing": 0,
+      "align": "leading",
+      "children": [
+        {
+          "type": "list",
+          "each": "{{ data.stories }}",
+          "as": "s",
+          "limit": 1,
+          "item": {
+            "type": "vstack",
+            "spacing": 8,
+            "align": "leading",
+            "children": [
+              {
+                "type": "image",
+                "url": "{{ s.image }}",
+                "height": 170,
+                "radius": 12,
+                "when": "{{ settings.showPictures && s.imageIsWide }}"
+              },
+              {
+                "type": "hstack",
+                "spacing": 6,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{{ s.monogram }}",
+                    "width": 18,
+                    "height": 18,
+                    "background": "{{ s.sourceColor }}",
+                    "radius": 5,
+                    "color": "#FFFFFF",
+                    "size": "caption",
+                    "weight": "bold",
+                    "design": "rounded",
+                    "align": "center",
+                    "lines": 1
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ s.sourceCount > 1 ? s.source + ' and ' + (s.sourceCount - 1) + ' more' : s.source }}",
+                    "size": "caption",
+                    "weight": "medium",
+                    "color": "secondary",
+                    "lines": 1
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "badge",
+                    "when": "{{ s.kind }}",
+                    "text": "{{ s.kind }}",
+                    "color": "accent"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "{{ s.headline }}",
+                "size": "title",
+                "weight": "bold",
+                "lines": 3,
+                "color": "{{ s.isRead ? 'secondary' : 'primary' }}",
+                "action": {
+                  "type": "openURL",
+                  "value": "{{ s.url }}"
+                }
+              },
+              {
+                "type": "text",
+                "when": "{{ s.excerpt }}",
+                "text": "{{ s.excerpt }}",
+                "color": "secondary",
+                "lines": 3
+              },
+              {
+                "type": "text",
+                "text": "{{ ago(s.publishedAt) }}{{ s.sourceCount > 1 ? ' · ' + s.sourceCount + ' sources' : '' }}",
+                "size": "caption",
+                "color": "secondary",
+                "lines": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "large": {
+      "type": "vstack",
+      "padding": 12,
+      "spacing": 0,
+      "align": "leading",
+      "children": [
+        {
+          "type": "list",
+          "each": "{{ data.stories }}",
+          "as": "s",
+          "limit": 1,
+          "item": {
+            "type": "vstack",
+            "spacing": 8,
+            "align": "leading",
+            "children": [
+              {
+                "type": "image",
+                "url": "{{ s.image }}",
+                "height": 300,
+                "radius": 12,
+                "when": "{{ settings.showPictures && s.imageIsWide }}"
+              },
+              {
+                "type": "hstack",
+                "spacing": 6,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "{{ s.monogram }}",
+                    "width": 18,
+                    "height": 18,
+                    "background": "{{ s.sourceColor }}",
+                    "radius": 5,
+                    "color": "#FFFFFF",
+                    "size": "caption",
+                    "weight": "bold",
+                    "design": "rounded",
+                    "align": "center",
+                    "lines": 1
+                  },
+                  {
+                    "type": "text",
+                    "text": "{{ s.sourceCount > 1 ? s.source + ' and ' + (s.sourceCount - 1) + ' more' : s.source }}",
+                    "size": "caption",
+                    "weight": "medium",
+                    "color": "secondary",
+                    "lines": 1
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "badge",
+                    "when": "{{ s.kind }}",
+                    "text": "{{ s.kind }}",
+                    "color": "accent"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "{{ s.headline }}",
+                "size": "title",
+                "weight": "bold",
+                "lines": 4,
+                "color": "{{ s.isRead ? 'secondary' : 'primary' }}",
+                "action": {
+                  "type": "openURL",
+                  "value": "{{ s.url }}"
+                }
+              },
+              {
+                "type": "text",
+                "when": "{{ s.excerpt }}",
+                "text": "{{ s.excerpt }}",
+                "color": "secondary",
+                "lines": 6
+              },
+              {
+                "type": "text",
+                "text": "{{ ago(s.publishedAt) }}{{ s.sourceCount > 1 ? ' · ' + s.sourceCount + ' sources' : '' }}",
+                "size": "caption",
+                "color": "secondary",
+                "lines": 1
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

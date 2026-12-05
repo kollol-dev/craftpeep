@@ -409,6 +409,8 @@ extension WidgetDefinition {
 extension DesktopWidgetItem {
     var currentView: String {
         if case .string(let view)? = instance.settings["view"], !view.isEmpty { return view }
+        // Otherwise the list the widget file starts on: Saved for Read Later, a folder for New Models.
+        if case .string(let view)? = definition.settings?.first(where: { $0.key == "view" })?.defaultValue, !view.isEmpty { return view }
         return "overview"
     }
 }
