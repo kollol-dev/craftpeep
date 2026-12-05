@@ -63,6 +63,8 @@ public protocol SourceRepository: Sendable {
     func renameFolder(_ name: String, to newName: String) async throws
     /// Takes every source out of a folder. The sources themselves are kept.
     func removeFolder(_ name: String) async throws
+    /// Renames a source. Kept across catalogue updates, which never touch stored rows.
+    func setName(_ name: String, sourceID: Int64) async throws
     /// Chooses whether a source's stories can trigger the daily trending alert.
     func setAlertsEnabled(_ enabled: Bool, sourceID: Int64) async throws
     /// The same, for every source in a folder.

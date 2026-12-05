@@ -580,3 +580,41 @@ func digest(
         #expect(try await store.service.latestStories(since: .distantPast, limit: 1).first?.summary.kind == .shipping)
     }
 }
+
+// MARK: - Aggregator feeds
+
+@Suite struct AggregatorClusteringTests {
+    private func item(_ id: Int64, _ title: String, publisher: String?, source: Int64 = 9) -> ArticleDigest {
+        var article = digest(id, source: source, tier: .unverified, title: title, url: "https://aggregator.example/\(id)")
+        article.publisher = publisher
+        return article
+    }
+
+    @Test func oneAggregatorFeedCarryingSeveralPublishersIsSeveralReports() throws {
+        let articles = [
+            item(1, "Binance launches $10 million programme to prepare crypto for AI encryption threats", publisher: "Wire One"),
+            item(2, "Binance launches $10 million programme to prepare crypto for AI encryption threats", publisher: "Wire Two"),
+            item(3, "Binance launches $10 million programme to prepare crypto for AI encryption threats", publisher: "Wire Three")
+        ]
+        let assignments = Clusterer().assign(new: articles, existing: [])
+        #expect(Set(assignments.map(\.target)).count == 1)
+
+        let update = try #require(ClusterDeriver.derive(id: 1, members: articles, rules: RuleSet(entities: [], kindRules: [])))
+        #expect(update.sourceCount == 3)
+        #expect(update.independentSourceCount == 3)
+    }
+
+    @Test func onePublisherSeenTwiceStaysASeriesAsBefore() {
+        let articles = [
+            item(1, "Northwind quarterly results: revenue up sharply on chips demand", publisher: "Wire One"),
+            item(2, "Northwind quarterly results: revenue up sharply on chips demand again", publisher: "Wire One")
+        ]
+        let assignments = Clusterer().assign(new: articles, existing: [])
+        #expect(Set(assignments.map(\.target)).count == 2)
+    }
+
+    @Test func ordinaryFeedsAreUnchanged() {
+        #expect(digest(1, source: 4, title: "x").reporterKey == "4")
+        #expect(item(1, "x", publisher: "Wire One").reporterKey == "9|wire one")
+    }
+}

@@ -103,15 +103,30 @@ public struct AlertMessage: Sendable, Equatable {
     public var clusterID: Int64
     public var clusterIDs: [Int64]
 
-    public init?(stories: [ClusterSummary]) {
-        guard let first = stories.first else { return nil }
-        title = stories.count == 1 ? "Trending story" : "\(stories.count) trending stories"
-        body = stories.map { story in
-            let headline = Self.clean(story.headline)
-            return stories.count == 1 ? "\(headline) — \(Self.coverage(story))" : "• \(headline) — \(Self.coverage(story))"
-        }.joined(separator: "\n")
-        clusterID = first.id
+    /// Topics come first: a developing subject is the bigger news. A click opens the first story listed,
+    /// or a topic's leading story when there are only topics.
+    public init?(stories: [ClusterSummary], topics: [DevelopingTopic] = []) {
+        guard let first = stories.first?.id ?? topics.first?.clusterIDs.first else { return nil }
+        let lines = topics.map { "Developing: \($0.label) — \($0.recentCount) stories from \($0.reporterCount) sources" }
+            + stories.map { "\(Self.clean($0.headline)) — \(Self.coverage($0))" }
+        title = switch (stories.count, topics.count) {
+        case (0, 1): "Developing story"
+        case (0, _): "\(topics.count) developing stories"
+        case (1, 0): "Trending story"
+        case (_, 0): "\(stories.count) trending stories"
+        default: "Trending and developing"
+        }
+        body = lines.count == 1 ? lines[0] : lines.map { "• \($0)" }.joined(separator: "\n")
+        clusterID = first
         clusterIDs = stories.map(\.id)
+    }
+
+    /// The daily update: the top stories whatever their coverage, with any developing topic first.
+    public static func dailyUpdate(stories: [ClusterSummary], topics: [DevelopingTopic] = [], now: Date) -> AlertMessage? {
+        guard var message = AlertMessage(stories: stories, topics: topics) else { return nil }
+        message.title = "Your tech update"
+        message.clusterIDs = []                         // a summary does not use up the trending alert
+        return message
     }
 
     static func coverage(_ story: ClusterSummary) -> String {

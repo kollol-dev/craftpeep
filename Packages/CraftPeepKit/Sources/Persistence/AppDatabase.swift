@@ -258,6 +258,11 @@ public final class AppDatabase: Sendable {
                 """)
         }
 
+        migrator.registerMigration("v12-article-publisher") { db in
+            // The original publisher of an item an aggregator feed passes on. Null for ordinary feeds.
+            try db.execute(sql: "ALTER TABLE article ADD COLUMN publisher TEXT")
+        }
+
         return migrator
     }
 }

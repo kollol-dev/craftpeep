@@ -82,7 +82,7 @@ public enum Classifier {
         return nil
     }
 
-    public static func verification(tiersBySource: [Int64: SourceTier]) -> Verification {
+    public static func verification<Reporter: Hashable>(tiersBySource: [Reporter: SourceTier]) -> Verification {
         let tiers = Array(tiersBySource.values)
         if tiers.contains(where: { $0 == .official || $0 == .documentation }) { return .official }
         let reporting = tiers.filter { $0 == .reporting }.count
@@ -111,8 +111,9 @@ public enum ClusterDeriver {
             ($1.sourceTier.authority, $0.date, $0.id) < ($0.sourceTier.authority, $1.date, $1.id)
         }) else { return nil }
 
-        var tiersBySource: [Int64: SourceTier] = [:]
-        for member in members { tiersBySource[member.sourceID] = member.sourceTier }
+        // Keyed by reporter, so an aggregator's items from different publishers count separately.
+        var tiersBySource: [String: SourceTier] = [:]
+        for member in members { tiersBySource[member.reporterKey] = member.sourceTier }
 
         let decision = Classifier.kind(
             headline: lead.title,

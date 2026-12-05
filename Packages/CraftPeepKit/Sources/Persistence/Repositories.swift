@@ -88,6 +88,14 @@ public struct GRDBSourceRepository: SourceRepository {
         }
     }
 
+    public func setName(_ name: String, sourceID: Int64) async throws {
+        let cleaned = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !cleaned.isEmpty else { return }
+        try await database.writer.write { db in
+            try db.execute(sql: "UPDATE source SET name = ? WHERE id = ?", arguments: [String(cleaned.prefix(80)), sourceID])
+        }
+    }
+
     public func setAlertsEnabled(_ enabled: Bool, sourceID: Int64) async throws {
         try await database.writer.write { db in
             try db.execute(sql: "UPDATE source SET alert = ? WHERE id = ?", arguments: [enabled, sourceID])
@@ -248,14 +256,15 @@ public struct GRDBArticleRepository: ArticleRepository {
                     sql: """
                         INSERT OR IGNORE INTO article
                           (source_id, external_id, url, canonical_url, title, excerpt, author,
-                           published_at, retrieved_at, content_hash, score, comment_count, discussion_url)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                           published_at, retrieved_at, content_hash, score, comment_count, discussion_url, publisher)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                     arguments: [
                         article.sourceID, article.externalID, article.url, article.canonicalURL,
                         article.title, article.excerpt, article.author,
                         article.publishedAt?.unixSeconds, article.retrievedAt.unixSeconds,
-                        article.contentHash, article.score, article.commentCount, article.discussionURL
+                        article.contentHash, article.score, article.commentCount, article.discussionURL,
+                        article.publisher
                     ]
                 )
                 if db.changesCount == 1 {

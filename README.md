@@ -22,6 +22,11 @@ See [Docs/ROADMAP.md](Docs/ROADMAP.md) for what is done and what is next.
 - Developer Radar: fast-growing GitHub repositories, with each growth figure marked as measured or estimated; follow a project's releases in one click.
 - Add your own RSS, Atom or JSON Feed feeds, or import a whole list as OPML from another reader; export yours the same way. Switch any source off.
 - Every source in the sidebar with its own story list, and Mark All as Read (Command-K).
+- Developing topics: a subject suddenly in many separate stories (an encryption scare, a chip export row) is shown in the sidebar and on the Overview, even when no single story is big. Rules only.
+- Google News search feeds count each original publisher separately, so their headlines group with the same story elsewhere.
+- Security, AI Models and Trends folders: seven security publications, trending models on Hugging Face, Google Trends searches about technology, Techmeme and Lobsters.
+- A daily update notification with the top unread stories, and a separate daily alert for very trending stories from the sources you choose.
+- Rename any source from the sidebar.
 - Single-key shortcuts in the story list (J/K, Space, M, S, F, O, R), and the unread count shown as a number, a dot, or not at all.
 - A menu bar item showing how many top stories are unread.
 - Stories older than 90 days are dropped unless you saved them.
@@ -96,7 +101,7 @@ Stories are stored in the app's sandbox container. See [Docs/SECURITY.md](Docs/S
 
 ## Dependencies
 
-One: [GRDB.swift](https://github.com/groue/GRDB.swift) (MIT), pinned to an exact version.
+Two, both MIT and pinned to exact versions: [GRDB.swift](https://github.com/groue/GRDB.swift) for storage, and [Sparkle](https://github.com/sparkle-project/Sparkle) for updates (in the app only, not in CraftPeepKit).
 
 ## Acknowledgements
 
@@ -105,4 +110,4 @@ concepts from scratch: no code, assets, names or branding from other apps.
 
 ## Licence
 
-To be decided before the repository is made public. See ADR-012 in [Docs/DECISIONS.md](Docs/DECISIONS.md).
+[MIT](LICENSE). See ADR-012 in [Docs/DECISIONS.md](Docs/DECISIONS.md).

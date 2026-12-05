@@ -15,6 +15,8 @@ public struct RawItem: Sendable, Equatable {
     public var commentCount: Int?
     /// Where the item is being discussed, if that differs from `url`.
     public var discussionURL: String?
+    /// The original publisher, when the feed is an aggregator that names it (RSS `<source>`).
+    public var publisher: String?
 
     public init(
         externalID: String? = nil,
@@ -25,8 +27,10 @@ public struct RawItem: Sendable, Equatable {
         publishedAt: Date? = nil,
         score: Int? = nil,
         commentCount: Int? = nil,
-        discussionURL: String? = nil
+        discussionURL: String? = nil,
+        publisher: String? = nil
     ) {
+        self.publisher = publisher
         self.externalID = externalID
         self.url = url
         self.title = title
@@ -57,6 +61,8 @@ public struct NewArticle: Sendable, Equatable {
     public var score: Int?
     public var commentCount: Int?
     public var discussionURL: String?
+    /// The original publisher, for items an aggregator (such as a Google News search feed) passes on.
+    public var publisher: String?
 
     public init(
         sourceID: Int64,
@@ -71,8 +77,10 @@ public struct NewArticle: Sendable, Equatable {
         contentHash: String,
         score: Int? = nil,
         commentCount: Int? = nil,
-        discussionURL: String? = nil
+        discussionURL: String? = nil,
+        publisher: String? = nil
     ) {
+        self.publisher = publisher
         self.sourceID = sourceID
         self.externalID = externalID
         self.url = url

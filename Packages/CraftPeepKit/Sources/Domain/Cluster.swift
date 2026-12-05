@@ -61,6 +61,15 @@ public struct ArticleDigest: Sendable, Equatable, Identifiable {
     public var date: Date
     public var score: Int?
     public var commentCount: Int?
+    /// The original publisher, for items passed on by an aggregator feed.
+    public var publisher: String?
+
+    /// Who actually reported this: the source, or for an aggregator the publisher it names. Two items
+    /// from one aggregator feed but different publishers are independent reports.
+    public var reporterKey: String {
+        guard let publisher, !publisher.isEmpty else { return "\(sourceID)" }
+        return "\(sourceID)|\(publisher.lowercased())"
+    }
 
     public init(
         id: Int64,
@@ -73,8 +82,10 @@ public struct ArticleDigest: Sendable, Equatable, Identifiable {
         excerpt: String? = nil,
         date: Date,
         score: Int? = nil,
-        commentCount: Int? = nil
+        commentCount: Int? = nil,
+        publisher: String? = nil
     ) {
+        self.publisher = publisher
         self.id = id
         self.sourceID = sourceID
         self.sourceTier = sourceTier
@@ -295,6 +306,8 @@ public struct StoryFilter: Sendable, Equatable {
     public var folder: String?
     /// Only stories reported by at least one of these sources. An empty set matches nothing.
     public var sourceIDs: Set<Int64>?
+    /// Only these stories, for example a developing topic's. An empty set matches nothing.
+    public var clusterIDs: Set<Int64>?
 
     public struct Subject: Sendable, Equatable {
         public var entityNames: [String]
@@ -314,8 +327,10 @@ public struct StoryFilter: Sendable, Equatable {
         keptOnly: Bool = false,
         sourceID: Int64? = nil,
         folder: String? = nil,
-        sourceIDs: Set<Int64>? = nil
+        sourceIDs: Set<Int64>? = nil,
+        clusterIDs: Set<Int64>? = nil
     ) {
+        self.clusterIDs = clusterIDs
         self.sourceID = sourceID
         self.folder = folder
         self.sourceIDs = sourceIDs

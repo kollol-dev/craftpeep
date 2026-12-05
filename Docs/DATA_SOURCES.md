@@ -20,6 +20,12 @@ Rule for every adapter: its pull request includes a link to the provider's curre
 | Market prices | Commercial provider, user's own key | API key | v0.2 | **High.** Licence and coverage. |
 | Macro (FRED, ONS, BoE) | Official APIs and downloads | Mixed | v0.3 | Medium. Three different shapes. |
 | FX | ECB reference rates or the market provider | None / key | v0.2 | Low for daily rates |
+| Security publications | RSS/Atom | None | v0.2 | Low |
+| Hugging Face trending models | Hub API `/api/models?sort=trendingScore` | None | v0.2 | Low. Anonymous rate limits apply. |
+| Google Trends "Trending now" | Public RSS export | None | v0.2 | Medium. No documented terms for the feed. |
+| Techmeme, Lobsters | RSS | None | v0.2 | Low |
+| OpenRouter model list | Public API | None | Not used | **Terms forbid automated copying.** |
+| LMArena | No feed or API | | Not used | No official route |
 | Reddit | Data API | OAuth | Not planned | **High.** Commercial terms. |
 | X/Twitter | | | Not planned | No viable free route |
 
@@ -114,6 +120,15 @@ Macro series change monthly or less. Fetch daily at most, store observations wit
 ## arXiv (v0.3)
 
 Recalled: official Atom-based API, no key, a courtesy limit of roughly one request every three seconds, metadata under a permissive licence, and an acknowledgement requested. Verify before building. Daily category listings (cs.AI, cs.LG, cs.CL) are a firehose; filter by the user's interests and by whether a paper is also being discussed on HN or linked from a tracked blog.
+
+## Added in 0.2.0 (checked 5 December 2026)
+
+- **Security feeds** (HTTP 200, parsed, stored by `LiveSmokeTests`): BleepingComputer, Krebs on Security, Schneier on Security, The Hacker News (FeedBurner), SecurityWeek, Dark Reading, The Record. Wired's security feed returned a single item and was left out. Terms: public feeds for readers, same position as the other RSS sources above.
+- **Hugging Face trending models:** `https://huggingface.co/api/models?sort=trendingScore&direction=-1&limit=40`, the Hub API Hugging Face's own client library uses. Its terms of service (effective 15 September 2022) contain nothing against automated or anonymous API use; its proprietary materials (site, design, logo) are not shown. Anonymous calls share a per-IP limit (500 API requests per five minutes at the time of writing); CraftPeep makes one call every three hours. The specific endpoint is not listed in the Hub's public OpenAPI document, so treat it as stable-by-practice. Quantised copies, repositories without a task and repositories under 100 likes are dropped in the adapter.
+- **Google Trends:** `https://trends.google.com/trending/rss?geo=GB`, the RSS export offered in the Trends interface. No API key; robots.txt disallows only the explore pages. Google publishes no terms specific to the feed and no official API for trending searches, so this is the weakest source in the catalogue: if Google withdraws the feed, the source fails and nothing else breaks. About ten searches per country, mostly sport; the adapter keeps only searches about technology and links each to its first news article.
+- **Techmeme** (`/feed.xml`) and **Lobsters** (`/rss`): public RSS, community tier, so they add signal without counting as independent reporting.
+- **OpenRouter, not used.** Its model list is reachable without a key, but its terms (updated 31 August 2026, section 7) prohibit using "automated technology" to "scrape or copy any information on the Site or the Services", and section 12 reserves its materials except as expressly authorised. An official route would need its permission or an opt-in with the user's own key.
+- **LMArena, not used.** It offers no feed or API (every feed URL tried returns the web page); its leaderboard changelog is a web page only. New models from the large labs arrive through their own feeds, Hugging Face and news coverage instead.
 
 ## Reddit (not planned)
 

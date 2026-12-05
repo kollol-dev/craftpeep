@@ -93,9 +93,9 @@ ADR-001 to ADR-011 were **Accepted** by the owner on 10 November 2026. ADR-012 o
 
 - The repository is public, so nothing secret is ever committed: no API keys, no personal contact details in a User-Agent, no private feed URLs in the default catalogue.
 - Data licensing: user-supplied keys remain the model for market data and AI. A free app where each user holds their own provider agreement fits "personal, non-commercial" free tiers far better than a paid app would. Any default source whose terms forbid commercial use is recorded as such in DATA_SOURCES.md so that a future paid version knows what must be re-licensed or made opt-in.
-- Dependencies must have licences compatible with the chosen project licence. GRDB is MIT.
-
-**Open.** The project licence (README still says "to be decided"). Recommendation: **Apache-2.0** or **MIT** if the aim is maximum adoption; **GPL-3.0** if the aim is to stop closed forks while keeping the option of a paid build, since the sole copyright holder can always release their own code under other terms. A later paid version is simplest if outside contributions are accepted under a contributor agreement or kept minimal. This is the owner's call and blocks nothing until the repository is made public.
+- Dependencies must have licences compatible with the project licence. GRDB and Sparkle are MIT.
+- Licence: **MIT** (owner's choice, 5 December 2026). Anyone may fork, including closed forks. The owner can still sell a build of their own code; outside contributions arrive under MIT too, so a later paid version would include them on those terms.
+- Releases are unsigned (no paid Apple Developer Program). Testers confirm the first install once in System Settings → Privacy & Security; Sparkle updates, signed with the project's EdDSA key, need no further step.
 
 ## Resolved questions
 

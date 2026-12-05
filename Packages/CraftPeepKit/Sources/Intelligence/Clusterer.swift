@@ -34,7 +34,7 @@ public struct Clusterer: Sendable {
     }
 
     private struct Placed {
-        let sourceID: Int64
+        let reporter: String
         let date: Date
         let tokens: Set<String>
         let group: Group
@@ -62,7 +62,7 @@ public struct Clusterer: Sendable {
 
         func place(_ article: ArticleDigest, tokens: Set<String>, group: Group) {
             let index = placed.count
-            placed.append(Placed(sourceID: article.sourceID, date: article.date, tokens: tokens, group: group))
+            placed.append(Placed(reporter: article.reporterKey, date: article.date, tokens: tokens, group: group))
             if byURL[article.canonicalURL] == nil { byURL[article.canonicalURL] = group }
             guard Self.isMatchableByTitle(article.title) else { return }
             for token in tokens where weight(token) == 1 {
@@ -119,7 +119,7 @@ public struct Clusterer: Sendable {
 
             let similarity = Self.similarity(tokens, other.tokens, weight: weight)
             let strength: Double
-            if other.sourceID == article.sourceID {
+            if other.reporter == article.reporterKey {
                 // A publisher's own posts with similar titles are usually a series, so they stay apart.
                 // A community source is different: several people submit the same news, so nearly
                 // identical titles there are one story. Containment is not enough on its own here:

@@ -29,7 +29,7 @@ public actor IngestionService {
         sources: any SourceRepository,
         articles: any ArticleRepository,
         http: any HTTPClient,
-        adapters: [SourceKind: any SourceAdapter] = [.rss: RSSAdapter(), .hackerNews: HackerNewsAdapter()],
+        adapters: [SourceKind: any SourceAdapter] = [.rss: RSSAdapter(), .hackerNews: HackerNewsAdapter(), .huggingFace: HuggingFaceModelsAdapter(), .googleTrends: GoogleTrendsAdapter()],
         maxConcurrent: Int = 6,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {

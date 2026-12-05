@@ -11,6 +11,21 @@ struct AlertSettingsView: View {
     @AppStorage(AlertPreferences.minuteKey) private var minute = 0
     @AppStorage(AlertPreferences.strictnessKey) private var strictness = AlertStrictness.strong
     @State private var status: String?
+    @AppStorage(AlertPreferences.digestEnabledKey) private var digestEnabled = false
+    @AppStorage(AlertPreferences.digestHourKey) private var digestHour = 8
+    @AppStorage(AlertPreferences.digestMinuteKey) private var digestMinute = 0
+    @State private var digestStatus: String?
+
+    private var digestTime: Binding<Date> {
+        Binding(
+            get: { Calendar.current.date(bySettingHour: digestHour, minute: digestMinute, second: 0, of: Date()) ?? Date() },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                digestHour = parts.hour ?? 8
+                digestMinute = parts.minute ?? 0
+            }
+        )
+    }
 
     private var time: Binding<Date> {
         Binding(
@@ -41,7 +56,34 @@ struct AlertSettingsView: View {
 
     var body: some View {
         Form {
-            Section {
+            Section("Daily update") {
+                Toggle("Send a daily update with the top stories", isOn: $digestEnabled)
+                    .onChange(of: digestEnabled) { _, isOn in
+                        guard isOn else { return }
+                        Task {
+                            if !(await model.alertNotifier.requestPermission()) {
+                                digestStatus = "macOS is not allowing CraftPeep's notifications. Turn them on in System Settings → Notifications."
+                            }
+                        }
+                    }
+                DatePicker("Time", selection: digestTime, displayedComponents: .hourAndMinute)
+                    .disabled(!digestEnabled)
+                HStack {
+                    Button("Send Update Now") {
+                        Task { digestStatus = await model.runDailyUpdate(test: true) }
+                    }
+                    .disabled(model.isRunningAlert)
+                    Spacer()
+                }
+                Text("The five most important unread stories of the last day from all your sources, with a developing topic if there is one. Sent every day, whatever the news.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let digestStatus {
+                    Text(digestStatus).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Trending alert") {
                 Toggle("Send a daily alert for very trending stories", isOn: $enabled)
                     .onChange(of: enabled) { _, isOn in
                         guard isOn else { return }
@@ -63,7 +105,8 @@ struct AlertSettingsView: View {
                     One notification a day with up to three stories first seen in the last 24 hours, from the \
                     sources ticked below, and covered by at least \(strictness.minimumPublications) publications \
                     or with \(strictness.minimumPoints) or more points on Hacker News. No notification when \
-                    nothing qualifies, and no story twice. CraftPeep must be running, which it is from login \
+                    nothing qualifies, and no story twice. A developing topic (a subject suddenly in many \
+                    stories, such as an encryption scare) is included once. CraftPeep must be running, which it is from login \
                     when Open at Login is on; if the Mac is asleep at the time, the alert comes when it wakes.
                     """)
                     .font(.caption)

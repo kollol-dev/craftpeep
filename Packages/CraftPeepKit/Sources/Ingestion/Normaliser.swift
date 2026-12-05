@@ -32,7 +32,12 @@ public enum Normaliser {
               let canonical = URLCanonicaliser.canonical(url.absoluteString)
         else { return nil }
 
-        let title = HTMLText.truncate(HTMLText.plain(item.title), to: titleLimit)
+        let publisher = item.publisher
+            .map { HTMLText.truncate(HTMLText.plain($0), to: 120) }
+            .flatMap { $0.isEmpty ? nil : $0 }
+        let title = HTMLText.truncate(
+            withoutPublisherSuffix(HTMLText.plain(item.title), publisher: publisher), to: titleLimit
+        )
         guard !title.isEmpty else { return nil }
 
         var excerpt = item.excerpt.map { HTMLText.truncate(HTMLText.plain($0), to: excerptLimit) }
@@ -59,8 +64,23 @@ public enum Normaliser {
             contentHash: hash(title: title, excerpt: excerpt),
             score: item.score.flatMap { $0 >= 0 ? $0 : nil },
             commentCount: item.commentCount.flatMap { $0 >= 0 ? $0 : nil },
-            discussionURL: discussion
+            discussionURL: discussion,
+            publisher: publisher
         )
+    }
+
+    /// Aggregators append the publisher to every headline ("Orion 3 ships - Reuters"). Left in, the same
+    /// news from two publishers looks like two different headlines. Removed only when it matches the
+    /// publisher the feed names, so a headline that merely contains a dash is untouched.
+    static func withoutPublisherSuffix(_ title: String, publisher: String?) -> String {
+        guard let publisher else { return title }
+        for separator in [" - ", " – ", " — ", " | "] {
+            let suffix = separator + publisher
+            if title.count > suffix.count, title.lowercased().hasSuffix(suffix.lowercased()) {
+                return String(title.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+            }
+        }
+        return title
     }
 
     /// A date in the future or before the web existed is a feed bug or a scheduled post. Treat it as

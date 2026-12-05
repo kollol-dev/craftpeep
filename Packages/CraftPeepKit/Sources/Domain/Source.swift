@@ -4,6 +4,10 @@ import Foundation
 public enum SourceKind: String, Sendable, Codable, CaseIterable {
     case rss
     case hackerNews = "hackernews"
+    /// Trending models from the Hugging Face Hub API.
+    case huggingFace = "huggingface"
+    /// Google's public "Trending now" search feed, filtered to technology.
+    case googleTrends = "googletrends"
 }
 
 /// How much weight a source's claims carry. Set by the bundled catalogue or by the user,
