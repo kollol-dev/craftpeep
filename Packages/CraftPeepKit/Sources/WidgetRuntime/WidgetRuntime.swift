@@ -36,11 +36,44 @@ public struct WidgetTopic: Sendable, Equatable {
 }
 
 /// Where topics come from; the host supplies the ones the app has already detected.
+/// How much CraftPeep itself is using, for the App Usage widget. Sizes in bytes; nil when unknown.
+public struct WidgetUsage: Sendable, Equatable {
+    public var memory: Int?
+    public var picturesInMemory: Int
+    public var pictureCache: Int
+    public var pictureCacheLimit: Int
+    public var database: Int?
+
+    public init(memory: Int?, picturesInMemory: Int, pictureCache: Int, pictureCacheLimit: Int, database: Int?) {
+        self.memory = memory
+        self.picturesInMemory = picturesInMemory
+        self.pictureCache = pictureCache
+        self.pictureCacheLimit = pictureCacheLimit
+        self.database = database
+    }
+}
+
+public protocol WidgetUsageSource: Sendable {
+    func usage() async -> WidgetUsage
+}
+
 public protocol WidgetTopicSource: Sendable {
     func topics(limit: Int) async throws -> [WidgetTopic]
 }
 
 /// Everything a widget needs to draw itself at one moment. Inert data: holding it does no work.
+/// A story's generated cover: drawn by the host from these plain values.
+public struct WidgetCover: Sendable, Equatable {
+    public var source: String
+    /// An SF Symbol name for the story's kind, or nil when it has none.
+    public var symbol: String?
+
+    public init(source: String, symbol: String?) {
+        self.source = source
+        self.symbol = symbol
+    }
+}
+
 public struct WidgetSnapshot: Sendable, Equatable {
     /// `data`, `settings` and `now`, as the widget's expressions see them.
     public var variables: [String: ExprValue]
@@ -52,13 +85,16 @@ public struct WidgetSnapshot: Sendable, Equatable {
     /// Picture references a widget may draw, mapped to the address the host loads. A widget file only
     /// ever sees the reference ("picture:42"), so it cannot point a picture anywhere else.
     public var pictures: [String: String] = [:]
+    /// What the host needs to draw a story's generated cover when it has no picture: never a stock
+    /// image, only the source's colour, its name and the story's kind. Keyed like `pictures`.
+    public var covers: [String: WidgetCover] = [:]
 
     public var scope: ExprScope { ExprScope(variables) }
 }
 
 /// The widgets shipped with the app. Each is an ordinary widget file; its settings are what a user adjusts.
 public enum BundledWidgets {
-    static let files = ["news-list", "top-story", "developing-topics", "new-models", "search-trends", "read-later", "repository-list"]
+    static let files = ["news-list", "top-story", "developing-topics", "new-models", "search-trends", "read-later", "repository-list", "app-usage"]
 
     /// Every bundled widget, in the order the gallery shows them.
     public static func all() throws -> [WidgetDefinition] {
@@ -141,6 +177,7 @@ public enum WidgetRuntime {
         source: any WidgetStorySource,
         repositories: (any WidgetRepositorySource)? = nil,
         topics: (any WidgetTopicSource)? = nil,
+        usage: (any WidgetUsageSource)? = nil,
         subjects: [String: StoryFilter.Subject],
         now: Date = Date()
     ) async -> WidgetSnapshot {
@@ -153,6 +190,7 @@ public enum WidgetRuntime {
         var queried = false
         var foundStories = false
         var pictures: [String: String] = [:]
+        var covers: [String: WidgetCover] = [:]
 
         for (name, dataSource) in (definition.data ?? [:]).sorted(by: { $0.key < $1.key }) {
             switch dataSource.type {
@@ -179,6 +217,14 @@ public enum WidgetRuntime {
                     data[name] = .array([])
                     issues.append("data.\(name): \((error as? QueryError)?.message ?? "could not read repositories")")
                 }
+            case .query where dataSource.from == "usage":
+                // CraftPeep's own figures, not the Mac's: a single object, never empty.
+                if let usage {
+                    data[name] = value(await usage.usage())
+                } else {
+                    data[name] = .null
+                    issues.append("data.\(name): usage is not available here")
+                }
             case .query where dataSource.from == "topics":
                 queried = true
                 do {
@@ -201,6 +247,7 @@ public enum WidgetRuntime {
                     data[name] = .array(stories.prefix(limit).map(value))
                     for story in stories.prefix(limit) {
                         if let address = story.imageURL { pictures[pictureReference(story)] = address }
+                        covers[pictureReference(story)] = WidgetCover(source: story.sourceNames.first ?? "", symbol: story.kind.map(kindSymbol))
                     }
                 } catch {
                     data[name] = .array([])
@@ -218,7 +265,8 @@ public enum WidgetRuntime {
             asOf: now,
             issues: issues,
             hasNoResults: queried && !foundStories,
-            pictures: pictures
+            pictures: pictures,
+            covers: covers
         )
     }
 
@@ -314,7 +362,25 @@ public enum WidgetRuntime {
             // A reference, not an address: the host looks it up. Null when the feed offered no picture.
             "image": story.imageURL == nil ? .null : .string(pictureReference(story)),
             // Wide enough to fill a banner without looking blurry.
-            "imageIsWide": .bool(story.imageURL != nil && (story.imageWidth ?? 600) >= 400)
+            "imageIsWide": .bool(story.imageURL != nil && (story.imageWidth ?? 600) >= 400),
+            // Always present: the host draws the picture if there is one, otherwise a generated cover.
+            "cover": .string(pictureReference(story))
+        ])
+    }
+
+    static func value(_ usage: WidgetUsage) -> ExprValue {
+        func bytes(_ count: Int?) -> ExprValue { count.map { .number(Double($0)) } ?? .null }
+        func text(_ count: Int?) -> ExprValue {
+            count.map { .string(ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .memory)) } ?? .string("Unknown")
+        }
+        let share = usage.pictureCacheLimit > 0 ? Double(usage.pictureCache) / Double(usage.pictureCacheLimit) : 0
+        return .object([
+            "memory": bytes(usage.memory), "memoryText": text(usage.memory),
+            "picturesInMemory": bytes(usage.picturesInMemory), "picturesInMemoryText": text(usage.picturesInMemory),
+            "pictureCache": bytes(usage.pictureCache), "pictureCacheText": text(usage.pictureCache),
+            "pictureCacheLimitText": text(usage.pictureCacheLimit),
+            "pictureCachePercent": .number((min(share, 1) * 100).rounded()),
+            "database": bytes(usage.database), "databaseText": text(usage.database)
         ])
     }
 

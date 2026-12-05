@@ -2,6 +2,22 @@
 
 Significant changes, newest first.
 
+## Unreleased
+
+### Added
+
+- An app icon: a lens over headlines, with a matching menu bar icon.
+- Covers for stories without a picture, made from the source's colour, a pattern and the kind of story. Never a stock image. Top Story widget uses one when its story has no wide picture.
+- App Usage widget: CraftPeep's memory, pictures held in memory, picture cache and database size, updated every minute, with Free Memory and Clear Pictures buttons.
+- Automatic clearing: pictures held in memory are freed when macOS reports memory pressure; the picture cache stays under a limit you choose (100, 200 or 500 MB, Settings → General); pictures not shown for 30 days are removed at launch.
+
+### Fixed
+
+- Cards with wide pictures could spill past their column into the story pane.
+- The last row of a widget was cut off mid-line; it now fades out to show there is more.
+- A widget row's label and value were each cut to half the row; values now keep their width and labels take the rest.
+- An empty Read Later widget said there were no stories "in the last three days"; saved stories have no age limit, and the message now says nothing has been saved.
+
 ## 0.3.0 — 5 December 2026
 
 ### Added

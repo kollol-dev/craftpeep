@@ -65,6 +65,15 @@ public enum RenderAction: Sendable, Equatable {
     case openURL(String)
     case copy(String)
     case refresh
+    /// One of the host's own caches, from a closed list. A widget cannot name anything else to remove.
+    case clear(ClearTarget)
+
+    public enum ClearTarget: String, Sendable, Equatable {
+        /// Decoded pictures held in memory.
+        case memory
+        /// Downloaded pictures on disk, and those in memory.
+        case pictures
+    }
 }
 
 public struct RenderResult: Sendable, Equatable {
@@ -210,6 +219,12 @@ public enum RenderTree {
             guard let action else { return nil }
             switch action.type {
             case .refresh: return .refresh
+            case .clear:
+                guard let value = string(action.value, scope), let target = RenderAction.ClearTarget(rawValue: value) else {
+                    issues.append("a clear action must name \"memory\" or \"pictures\"")
+                    return nil
+                }
+                return .clear(target)
             case .copy: return string(action.value, scope).map(RenderAction.copy)
             case .openURL:
                 // Only web links ever leave a widget. The host checks again before opening.

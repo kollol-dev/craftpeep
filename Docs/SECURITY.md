@@ -54,6 +54,7 @@ Implemented and tested so far: App Sandbox with outgoing network only; https-onl
 | T15 | Malicious backup or OPML import | Low | Medium | OPML parsed with the same limits as feeds; database import validates schema version and runs integrity check before replacing anything; current database kept until import succeeds | Low |
 | T16 | Unbounded AI spend through a bug or loop | Medium | Medium (money) | Budget check before every call; ledger; per-feature rate limit; content-hash caching | Low |
 | T17 | Supply chain through dependencies | Low | High | One proposed dependency (GRDB), pinned to an exact version and reviewed on update | Low |
+| T19 | A widget file uses the `clear` action to delete user data | Low | Medium | `clear` accepts only `memory` or `pictures`, checked when the widget is drawn; both act on downloaded pictures only, never on stories, saved items or settings | Low |
 | T18 | Malicious picture: decoder exploit, decompression bomb, SVG with script, a widget file naming an address to probe | Medium | Medium | https only; 5 MB cap while downloading; raster types checked from the bytes (JPEG, PNG, GIF, WebP, HEIC, AVIF, TIFF), never SVG or PDF; stated dimensions over 12,000 px refused before decoding; decoded straight to a small thumbnail by ImageIO; widgets can only name `picture:<id>` references, resolved by the host to addresses that came from feeds | Low; ImageIO itself remains trusted |
 
 ## Privacy position

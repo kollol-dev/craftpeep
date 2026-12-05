@@ -234,6 +234,8 @@ public enum WidgetAlignment: String, Codable, Sendable, Equatable {
 
 public enum WidgetActionType: String, Codable, Sendable, Equatable {
     case openURL, copy, refresh
+    /// Asks the host to clear one of its own caches. The value names which: "memory" or "pictures".
+    case clear
 }
 
 public struct WidgetAction: Codable, Sendable, Equatable {

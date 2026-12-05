@@ -36,7 +36,7 @@ public actor ImageStore {
 
     private let http: any HTTPClient
     private let directory: URL?
-    private let limits: Limits
+    private var limits: Limits
 
     private var memory: [String: CGImage] = [:]
     private var memoryOrder: [String] = []
@@ -79,12 +79,39 @@ public actor ImageStore {
         return image
     }
 
-    /// Removes every stored picture, from memory and disk.
-    public func removeAll() {
+    /// Bytes held by decoded pictures in memory (four per pixel).
+    public func memoryUsage() -> Int { memoryPixels * 4 }
+
+    /// The disk cache's current limit in bytes.
+    public var diskLimit: Int { limits.diskBytes }
+
+    /// Changes the disk cache's limit and trims to it at once.
+    public func setDiskLimit(_ bytes: Int) {
+        limits.diskBytes = max(bytes, 0)
+        trimDisk()
+    }
+
+    /// Frees decoded pictures held in memory. Pictures on disk stay, so they come back without a download.
+    public func clearMemory() {
         memory = [:]
         memoryOrder = []
         memoryPixels = 0
         failed = []
+    }
+
+    /// Deletes pictures on disk not used since `date`. Returns how many bytes were freed.
+    @discardableResult
+    public func removeUnused(since date: Date) -> Int {
+        var freed = 0
+        for file in Self.files(in: directory) where file.used < date {
+            if (try? FileManager.default.removeItem(at: file.url)) != nil { freed += file.size }
+        }
+        return freed
+    }
+
+    /// Removes every stored picture, from memory and disk.
+    public func removeAll() {
+        clearMemory()
         guard let directory else { return }
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         files.forEach { try? FileManager.default.removeItem(at: $0) }
@@ -134,7 +161,7 @@ public actor ImageStore {
     }
 
     /// Deletes the least recently used files until the cache is within its limit.
-    func trimDisk() {
+    public func trimDisk() {
         var files = Self.files(in: directory)
         var total = files.reduce(0) { $0 + $1.size }
         guard total > limits.diskBytes else { return }

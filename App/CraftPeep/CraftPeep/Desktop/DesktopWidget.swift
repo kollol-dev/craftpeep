@@ -573,10 +573,18 @@ struct DesktopWidgetContent: View {
             // Longer lists scroll; rows and their pictures are made only as they come into view.
             ScrollView(.vertical) {
                 WidgetView(node: node, accent: appearance.accent, onAction: perform)
-                    .padding(.bottom, 18)
+                    .padding(.bottom, 30)
             }
             .scrollIndicators(.never)
             .scrollBounceBehavior(.basedOnSize)
+            // The last visible row fades out, so a row cut by the edge reads as "more below", not as broken.
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 28)
+                }
+            }
         case .empty(let text):
             message(text, symbol: "tray")
         case .failed(let reason):

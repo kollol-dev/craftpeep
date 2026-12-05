@@ -27,6 +27,20 @@ enum ImageLoading: String, CaseIterable, Identifiable {
     }
 }
 
+/// How much disk the downloaded pictures may take before the least recently used are removed.
+enum PictureCacheLimit: Int, CaseIterable, Identifiable {
+    case small = 100, medium = 200, large = 500
+
+    var id: Int { rawValue }
+    static let storageKey = "images.diskLimitMB"
+    var bytes: Int { rawValue * 1024 * 1024 }
+    var title: String { "\(rawValue) MB" }
+
+    static var current: PictureCacheLimit {
+        PictureCacheLimit(rawValue: UserDefaults.standard.integer(forKey: storageKey)) ?? .medium
+    }
+}
+
 private struct ImageStoreKey: EnvironmentKey {
     static let defaultValue: ImageStore? = nil
 }
@@ -113,5 +127,97 @@ struct FeedPicture<Placeholder: View>: View {
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.15)) { image = loaded }
         }
+    }
+}
+
+/// What a story without a picture shows: a cover made from the source's colour, a pattern that is
+/// always the same for the same story, the story's kind and the source's name. Never a stock image,
+/// so it cannot be mistaken for a picture of the event.
+struct StoryCover: View {
+    let source: String
+    /// SF Symbol for the story's kind; a newspaper when it has none.
+    var symbol: String?
+    /// Picks the pattern, so neighbouring covers differ.
+    var seed: Int64 = 0
+    /// Drops the name on covers too small to read it.
+    var showsName = false
+
+    var body: some View {
+        let colour = Color.source(source)
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height)
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(colors: [colour, colour.mix(with: .black, by: 0.35)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Canvas { context, size in
+                    Self.pattern(seed: seed, in: size, context: &context)
+                }
+                .blendMode(.overlay)
+                Image(systemName: symbol ?? "newspaper")
+                    .font(.system(size: side * 0.34, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if showsName, side >= 80, !source.isEmpty {
+                    Text(source)
+                        .font(.system(size: max(10, min(side * 0.09, 14)), weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(1)
+                        .padding(side * 0.07)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Diagonal stripes, rings or dots, chosen and spaced by the seed.
+    private static func pattern(seed: Int64, in size: CGSize, context: inout GraphicsContext) {
+        var generator = SeededGenerator(seed: UInt64(bitPattern: seed))
+        let style = Int.random(in: 0..<3, using: &generator)
+        let step = CGFloat.random(in: 14...26, using: &generator)
+        let shade = GraphicsContext.Shading.color(.white.opacity(0.22))
+        switch style {
+        case 0:
+            var path = Path()
+            var x = -size.height
+            while x < size.width {
+                path.move(to: CGPoint(x: x, y: size.height))
+                path.addLine(to: CGPoint(x: x + size.height, y: 0))
+                x += step
+            }
+            context.stroke(path, with: shade, lineWidth: step * 0.3)
+        case 1:
+            let centre = CGPoint(x: size.width * CGFloat.random(in: 0.6...1, using: &generator), y: 0)
+            var radius = step
+            while radius < size.width + size.height {
+                context.stroke(Path(ellipseIn: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2)),
+                               with: shade, lineWidth: 2)
+                radius += step
+            }
+        default:
+            var y: CGFloat = step / 2
+            var row = 0
+            while y < size.height {
+                var x: CGFloat = row.isMultiple(of: 2) ? step / 2 : step
+                while x < size.width {
+                    context.fill(Path(ellipseIn: CGRect(x: x - 2.5, y: y - 2.5, width: 5, height: 5)), with: shade)
+                    x += step
+                }
+                y += step * 0.8
+                row += 1
+            }
+        }
+    }
+}
+
+/// A small, stable random generator so a story's cover pattern never changes between launches.
+private struct SeededGenerator: RandomNumberGenerator {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed &+ 0x9E3779B97F4A7C15 }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
     }
 }

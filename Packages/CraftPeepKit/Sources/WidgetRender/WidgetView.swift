@@ -87,11 +87,13 @@ private struct NodeView: View {
         case .hstack:
             // Pictures have no text baseline; a row with one lines up along the top instead.
             HStack(alignment: node.children.contains { $0.kind == .image } ? .top : .firstTextBaseline,
-                   spacing: node.spacing.map { CGFloat($0) }) { children }
+                   spacing: node.spacing.map { CGFloat($0) }) { rowChildren }
         case .zstack:
             ZStack(alignment: frameAlignment) { children }
         case .spacer:
-            Spacer(minLength: 0)
+            // Takes only what the text beside it does not need, so labels are not cut short for empty space.
+            Spacer(minLength: 6)
+                .layoutPriority(-1)
         case .divider:
             Divider()
         case .text:
@@ -117,6 +119,23 @@ private struct NodeView: View {
         case .button:
             Button(node.text ?? "") {
                 if let action = node.action { onAction(action) }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+    }
+
+    /// A row's children. What follows a spacer (a value, a badge) keeps its natural width, and the
+    /// text before it takes what is left, rather than both being cut to half the row.
+    @ViewBuilder
+    private var rowChildren: some View {
+        let firstSpacer = node.children.firstIndex { $0.kind == .spacer }
+        ForEach(Array(node.children.enumerated()), id: \.offset) { index, child in
+            if let firstSpacer, index > firstSpacer {
+                NodeView(node: child, accent: accent, onAction: onAction)
+                    .fixedSize(horizontal: true, vertical: false)
+            } else {
+                NodeView(node: child, accent: accent, onAction: onAction)
             }
         }
     }

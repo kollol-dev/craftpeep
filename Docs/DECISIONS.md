@@ -83,6 +83,8 @@ ADR-001 to ADR-011 were **Accepted** by the owner on 10 November 2026. ADR-012 o
 
 **Why.** Terms risk (Reddit), off-mission and already well served by Kakuchi (system and placement features), copyright and fragility (scraping).
 
+**Clarified (owner, 5 December 2026).** "System-data widgets" means the Mac's own figures (CPU, RAM, battery, network). The App Usage widget shows only CraftPeep's own memory, caches and database, with buttons to clear its caches, and is allowed.
+
 ## ADR-012 Distribution: free and open source, macOS first
 
 **Status.** Accepted (owner's answer, 10 November 2026).

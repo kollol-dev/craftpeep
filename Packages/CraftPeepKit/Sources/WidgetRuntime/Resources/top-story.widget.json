@@ -3,8 +3,8 @@
   "id": "com.craftpeep.top-story",
   "name": "Top Story",
   "symbol": "flame.fill",
-  "description": "The single most important story right now, large, with its picture.",
-  "version": "1.0.0",
+  "description": "The single most important story right now, large, with its picture or a cover in its source's colour.",
+  "version": "1.1.0",
   "sizes": [
     "small",
     "medium",
@@ -131,10 +131,10 @@
             "children": [
               {
                 "type": "image",
-                "url": "{{ s.image }}",
-                "height": 170,
+                "url": "{{ s.imageIsWide ? s.image : s.cover }}",
+                "height": 150,
                 "radius": 12,
-                "when": "{{ settings.showPictures && s.imageIsWide }}"
+                "when": "{{ settings.showPictures }}"
               },
               {
                 "type": "hstack",
@@ -222,10 +222,10 @@
             "children": [
               {
                 "type": "image",
-                "url": "{{ s.image }}",
-                "height": 300,
+                "url": "{{ s.imageIsWide ? s.image : s.cover }}",
+                "height": 260,
                 "radius": 12,
-                "when": "{{ settings.showPictures && s.imageIsWide }}"
+                "when": "{{ settings.showPictures }}"
               },
               {
                 "type": "hstack",

@@ -108,48 +108,34 @@ private struct SourceLine: View {
 }
 
 /// The picture area of a card: wide pictures fill it; small ones (such as 240-pixel thumbnails) sit at
-/// their own size on the source's colour rather than being stretched until blurry; none shows the tile.
+/// their own size on the source's colour rather than being stretched until blurry; none shows a cover.
 private struct CardPicture: View {
     let story: ClusterSummary
     let width: CGFloat
 
     private var isSmall: Bool { (story.imageWidth ?? 600) < 400 }
     private var source: String { story.sourceNames.first ?? "?" }
+    private var cover: StoryCover { StoryCover(source: source, symbol: story.kind?.symbol, seed: story.id) }
 
     var body: some View {
-        ZStack {
-            Color.source(source).opacity(0.16)
-            if let address = story.imageURL, isSmall {
-                FeedPicture(address: address, points: 120) {
-                    SourceTile(name: source, cornerRadius: 10)
-                }
-                .frame(width: 120, height: 80)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            } else if story.imageURL == nil {
-                // No picture: the space shows the story's own words rather than an empty box.
-                VStack(alignment: .leading, spacing: 8) {
-                    SourceTile(name: source, cornerRadius: 6)
-                        .frame(width: 28, height: 28)
-                    if let excerpt = story.excerpt {
-                        Text(excerpt)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(4)
-                            .multilineTextAlignment(.leading)
+        Color.clear
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                if let address = story.imageURL, isSmall {
+                    ZStack {
+                        Color.source(source).opacity(0.16)
+                        FeedPicture(address: address, points: 120) { cover }
+                            .frame(width: 120, height: 80)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
-                    Spacer(minLength: 0)
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else {
-                FeedPicture(address: story.imageURL, points: width) {
-                    SourceTile(name: source, cornerRadius: 0).opacity(0.25)
+                } else if story.imageURL == nil {
+                    cover
+                } else {
+                    FeedPicture(address: story.imageURL, points: width) { cover }
                 }
             }
-        }
-        .frame(maxWidth: .infinity)
-        .aspectRatio(16 / 9, contentMode: .fit)
-        .clipped()
+            .clipped()
     }
 }
 

@@ -49,7 +49,7 @@ import WidgetSpec
         #expect(document["request"]?.string == words)
         let entries = try #require(document["catalogue"]?.array)
         #expect(entries.compactMap { $0["id"]?.string } == (try BundledWidgets.all()).map(\.id))     // every bundled widget, in gallery order
-        #expect(entries.count == 7)
+        #expect(entries.count == 8)
         let settings = try #require(entries[0]["settings"]?.array)
         let view = settings.first(where: { $0["key"]?.string == "view" })
         #expect(view?["help"]?.string?.contains("folder:Name") == true)       // the model is told which views exist

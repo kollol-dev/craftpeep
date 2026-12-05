@@ -157,3 +157,42 @@ private func temporaryDirectory() -> URL {
         #expect(FileManager.default.fileExists(atPath: directory.appendingPathComponent(keyOfNewest).path))
     }
 }
+
+@Suite struct ImageStoreHousekeepingTests {
+    @Test func freeingMemoryKeepsPicturesOnDisk() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let http = FakeHTTP()
+        await http.serve(picture(width: 200, height: 100), at: "https://img.example/h.png")
+        let store = ImageStore(http: http, directory: directory)
+
+        _ = await store.image(at: "https://img.example/h.png", maxPixelSize: 200)
+        #expect(await store.memoryUsage() == 200 * 100 * 4)   // never enlarged past its own size
+        await store.clearMemory()
+        #expect(await store.memoryUsage() == 0)
+        #expect(await store.diskUsage() > 0)
+        // Back from disk, not the network.
+        #expect(await store.image(at: "https://img.example/h.png", maxPixelSize: 200) != nil)
+        #expect(await http.requests.count == 1)
+    }
+
+    @Test func lowerLimitTrimsAtOnceAndOldPicturesAreRemoved() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let http = FakeHTTP()
+        let data = picture(width: 300, height: 300)
+        for index in 0..<3 { await http.serve(data, at: "https://img.example/k\(index).png") }
+        let store = ImageStore(http: http, directory: directory)
+        for index in 0..<3 {
+            _ = await store.image(at: "https://img.example/k\(index).png", maxPixelSize: 64)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        await store.setDiskLimit(data.count)
+        #expect(await store.diskLimit == data.count)
+        #expect(await store.diskUsage() <= data.count)
+
+        let freed = await store.removeUnused(since: Date().addingTimeInterval(60))
+        #expect(freed > 0)
+        #expect(await store.diskUsage() == 0)
+    }
+}

@@ -13,7 +13,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            GeneralSettings(updater: updater, images: model.images)
+            GeneralSettings(updater: updater, images: model.images) { await model.setPictureCacheLimit($0) }
                 .tabItem { Label("General", systemImage: "gearshape") }
             SourcesSettings(model: model)
                 .tabItem { Label("Sources", systemImage: "dot.radiowaves.up.forward") }
@@ -33,8 +33,10 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     let updater: AppUpdater?
     var images: ImageStore?
+    var onPictureLimit: (PictureCacheLimit) async -> Void = { _ in }
     @AppStorage(ImageLoading.storageKey) private var imageLoading = ImageLoading.always
     @State private var cacheBytes: Int?
+    @State private var pictureLimit = PictureCacheLimit.current
     @AppStorage("density") private var density = Density.balanced
     @AppStorage("showMenuBarItem") private var showMenuBarItem = true
     @AppStorage(UnreadBadgeStyle.storageKey) private var badgeStyle = UnreadBadgeStyle.number
@@ -93,6 +95,21 @@ private struct GeneralSettings: View {
                         }
                     }
                     .task { cacheBytes = await images.diskUsage() }
+                    Picker("Keep stored pictures under", selection: Binding(
+                        get: { pictureLimit },
+                        set: { limit in
+                            pictureLimit = limit
+                            Task {
+                                await onPictureLimit(limit)
+                                cacheBytes = await images.diskUsage()
+                            }
+                        }
+                    )) {
+                        ForEach(PictureCacheLimit.allCases) { Text($0.title).tag($0) }
+                    }
+                    Text("Pictures not shown for 30 days are removed, and pictures held in memory are freed when the Mac runs short. Stories are never removed here.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             Section("Keyboard, while the story list is selected") {

@@ -87,15 +87,15 @@ struct CraftPeepApp: App {
         switch badgeStyle {
         case .number:
             // The count is part of the label so VoiceOver reads it.
-            Label(count > 0 ? "\(count)" : "", systemImage: count > 0 ? "newspaper.fill" : "newspaper")
+            Label { Text(count > 0 ? "\(count)" : "") } icon: { Image("MenuBarIcon") }
                 .labelStyle(.titleAndIcon)
                 .accessibilityLabel("CraftPeep, \(count) unread top stories")
         case .dot:
-            Label(count > 0 ? "•" : "", systemImage: count > 0 ? "newspaper.fill" : "newspaper")
+            Label { Text(count > 0 ? "•" : "") } icon: { Image("MenuBarIcon") }
                 .labelStyle(.titleAndIcon)
                 .accessibilityLabel(count > 0 ? "CraftPeep, unread top stories" : "CraftPeep, all caught up")
         case .hidden:
-            Image(systemName: "newspaper")
+            Image("MenuBarIcon")
                 .accessibilityLabel("CraftPeep")
         }
     }

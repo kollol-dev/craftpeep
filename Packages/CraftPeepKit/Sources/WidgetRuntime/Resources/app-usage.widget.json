@@ -1,0 +1,403 @@
+{
+  "spec": "0.2",
+  "id": "com.craftpeep.app-usage",
+  "name": "App Usage",
+  "symbol": "gauge.with.dots.needle.33percent",
+  "description": "How much memory and disk CraftPeep is using, with buttons to free memory and clear downloaded pictures.",
+  "version": "1.0.0",
+  "sizes": [
+    "small",
+    "medium",
+    "large"
+  ],
+  "data": {
+    "usage": {
+      "type": "query",
+      "from": "usage"
+    }
+  },
+  "view": {
+    "small": {
+      "type": "vstack",
+      "padding": 14,
+      "spacing": 12,
+      "align": "leading",
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "memorychip",
+              "color": "#5E5CE6",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Memory",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.memoryText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "internaldrive",
+              "color": "#0A84FF",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Picture cache",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.pictureCacheText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "button",
+              "text": "Free Memory",
+              "action": {
+                "type": "clear",
+                "value": "memory"
+              }
+            },
+            {
+              "type": "button",
+              "text": "Clear Pictures",
+              "action": {
+                "type": "clear",
+                "value": "pictures"
+              }
+            },
+            {
+              "type": "spacer"
+            }
+          ]
+        }
+      ]
+    },
+    "default": {
+      "type": "vstack",
+      "padding": 14,
+      "spacing": 12,
+      "align": "leading",
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "memorychip",
+              "color": "#5E5CE6",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Memory",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.memoryText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "photo.stack",
+              "color": "#BF5AF2",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Pictures in memory",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.picturesInMemoryText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "internaldrive",
+              "color": "#0A84FF",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Picture cache",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.pictureCacheText }} / {{ data.usage.pictureCacheLimitText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "cylinder.split.1x2",
+              "color": "#30D158",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Database",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.databaseText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "button",
+              "text": "Free Memory",
+              "action": {
+                "type": "clear",
+                "value": "memory"
+              }
+            },
+            {
+              "type": "button",
+              "text": "Clear Pictures",
+              "action": {
+                "type": "clear",
+                "value": "pictures"
+              }
+            },
+            {
+              "type": "spacer"
+            }
+          ]
+        }
+      ]
+    },
+    "large": {
+      "type": "vstack",
+      "padding": 14,
+      "spacing": 12,
+      "align": "leading",
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "memorychip",
+              "color": "#5E5CE6",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Memory",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.memoryText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "photo.stack",
+              "color": "#BF5AF2",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Pictures in memory",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.picturesInMemoryText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "internaldrive",
+              "color": "#0A84FF",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Picture cache",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.pictureCacheText }} / {{ data.usage.pictureCacheLimitText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "icon",
+              "symbol": "cylinder.split.1x2",
+              "color": "#30D158",
+              "width": 20
+            },
+            {
+              "type": "text",
+              "text": "Database",
+              "color": "secondary",
+              "lines": 1
+            },
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "text",
+              "text": "{{ data.usage.databaseText }}",
+              "weight": "medium",
+              "lines": 1
+            }
+          ]
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "button",
+              "text": "Free Memory",
+              "action": {
+                "type": "clear",
+                "value": "memory"
+              }
+            },
+            {
+              "type": "button",
+              "text": "Clear Pictures",
+              "action": {
+                "type": "clear",
+                "value": "pictures"
+              }
+            },
+            {
+              "type": "spacer"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "Pictures in memory are freed when the Mac runs short. The picture cache keeps within its limit (Settings → General) and drops pictures unused for 30 days. Stories are never removed here.",
+          "size": "caption",
+          "color": "secondary",
+          "lines": 5
+        }
+      ]
+    }
+  }
+}

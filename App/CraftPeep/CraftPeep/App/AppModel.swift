@@ -275,6 +275,7 @@ final class AppModel {
         Task { await self.run() }
         alertNotifier.onOpen = { [weak self] clusterID, url in self?.openFromAlert(clusterID: clusterID, url: url) }
         Task { await self.runAlertScheduler() }
+        Task { await self.runHousekeeping() }
     }
 
     var selectedItem: StoryItem? {
@@ -836,9 +837,11 @@ final class AppModel {
             source: StoreStories(intelligence: services.intelligence),
             repositories: StoreRepositories(store: services.repositories),
             topics: DetectedTopics(topics: usesTopics ? await widgetTopics() : []),
+            usage: AppUsage(images: images, database: databaseURL),
             subjects: ["ai": Subjects.ai]
         )
         widgetPictures.merge(snapshot.pictures) { _, new in new }
+        widgetCovers.merge(snapshot.covers) { _, new in new }
         // Remember which story each link belongs to, so opening one can mark it read.
         var links: [String: Int64] = [:]
         if case .object(let data)? = snapshot.variables["data"] {
@@ -854,7 +857,7 @@ final class AppModel {
             return (.failed(issue), links)
         } else if snapshot.hasNoResults {
             let message = usesTopics ? "Nothing is developing right now. A topic appears when many separate stories suddenly mention it."
-                : usesRepositories ? "No repositories match yet." : "No stories here in the last three days."
+                : usesRepositories ? "No repositories match yet." : Self.emptyStoriesMessage(view: Self.view(in: snapshot))
             return (.empty(message), links)
         } else if let root = result.root {
             var asOf = lastUpdated
@@ -867,15 +870,37 @@ final class AppModel {
         return (.failed("The widget has nothing to draw."), links)
     }
 
+    /// The view a widget's settings ask for, such as "saved" or "folder:Trends".
+    private static func view(in snapshot: WidgetSnapshot) -> String {
+        if case .object(let settings)? = snapshot.variables["settings"], case .string(let view)? = settings["view"] { return view }
+        return "overview"
+    }
+
+    /// Says why a story widget is empty, in terms of the view it shows.
+    nonisolated static func emptyStoriesMessage(view: String) -> String {
+        switch view {
+        case "saved": "Nothing saved yet. Use Read Later on a story (S) to keep it here."
+        case "latest": "No stories in the last two weeks."
+        case let folder where folder.hasPrefix("folder:"): "No stories from \(folder.dropFirst(7)) in the last two weeks."
+        default: "No stories here in the last three days."
+        }
+    }
+
     /// Picture references widgets have been given, and the addresses they stand for.
     private(set) var widgetPictures: [String: String] = [:]
+    /// Generated covers for stories widgets show without a picture.
+    private(set) var widgetCovers: [String: WidgetCover] = [:]
 
     /// How widgets draw a picture reference: through the same loader, limits and setting as the main window.
     var widgetPictureProvider: WidgetPictureProvider {
         WidgetPictureProvider { [weak self] reference, points in
-            AnyView(FeedPicture(address: self?.widgetPictures[reference], points: points) {
-                Rectangle().fill(.quaternary)
-            })
+            let cover = self?.widgetCovers[reference]
+            let id = Int64(reference.split(separator: ":").last ?? "") ?? 0
+            let placeholder = StoryCover(source: cover?.source ?? "", symbol: cover?.symbol, seed: id)
+            if let address = self?.widgetPictures[reference] {
+                return AnyView(FeedPicture(address: address, points: points) { placeholder })
+            }
+            return AnyView(placeholder)
         }
     }
 
@@ -1082,6 +1107,16 @@ final class AppModel {
             NSPasteboard.general.setString(text, forType: .string)
         case .refresh:
             Task { await refresh() }
+        case .clear(.memory):
+            Task {
+                await images.clearMemory()
+                await refreshUsageWidgets()
+            }
+        case .clear(.pictures):
+            Task {
+                await images.removeAll()
+                await refreshUsageWidgets()
+            }
         }
     }
 
@@ -1196,6 +1231,101 @@ final class AppModel {
             await refresh(onlyDue: true)
         }
         sources = (try? await services.sources.allSources()) ?? sources
+    }
+
+    // MARK: - Housekeeping
+
+    /// Where the stories database lives, for its size in the App Usage widget.
+    private var databaseURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("CraftPeep/craftpeep.sqlite")
+    }
+
+    /// Pictures unused this long are removed from disk at launch.
+    private static let unusedPictureAge: TimeInterval = 30 * 86_400
+    private static let usageTick: Duration = .seconds(60)
+    private var memoryPressure: DispatchSourceMemoryPressure?
+
+    /// Keeps CraftPeep's own caches in bounds without the user doing anything: the disk limit from
+    /// Settings, pictures unused for 30 days removed at launch, and decoded pictures freed whenever
+    /// macOS reports memory pressure. Also keeps an App Usage widget's figures current.
+    private func runHousekeeping() async {
+        await images.setDiskLimit(PictureCacheLimit.current.bytes)
+        await images.removeUnused(since: Date().addingTimeInterval(-Self.unusedPictureAge))
+
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                Task {
+                    await self.images.clearMemory()
+                    await self.refreshUsageWidgets()
+                }
+            }
+        }
+        source.activate()
+        memoryPressure = source
+
+        while !Task.isCancelled {
+            try? await Task.sleep(for: Self.usageTick, tolerance: .seconds(10))
+            await refreshUsageWidgets()
+        }
+    }
+
+    /// Applies a new picture cache limit from Settings.
+    func setPictureCacheLimit(_ limit: PictureCacheLimit) async {
+        UserDefaults.standard.set(limit.rawValue, forKey: PictureCacheLimit.storageKey)
+        await images.setDiskLimit(limit.bytes)
+        await refreshUsageWidgets()
+    }
+
+    /// Re-reads only the App Usage widgets on screen; the others have not changed.
+    func refreshUsageWidgets() async {
+        guard widgets.contains(where: { $0.definition.data?.values.contains { $0.from == "usage" } == true }) else { return }
+        var items = widgets
+        for index in items.indices where items[index].definition.data?.values.contains(where: { $0.from == "usage" }) == true {
+            let size = WidgetSize(rawValue: items[index].instance.size) ?? .medium
+            items[index].state = await resolve(items[index].definition, settings: items[index].instance.settings, size: size).0
+        }
+        widgets = items
+        widgetController.sync(model: self, items: items)
+    }
+
+    /// CraftPeep's own memory and disk use, measured when a widget asks.
+    private struct AppUsage: WidgetUsageSource {
+        let images: ImageStore
+        let database: URL?
+
+        func usage() async -> WidgetUsage {
+            WidgetUsage(
+                memory: Self.footprint(),
+                picturesInMemory: await images.memoryUsage(),
+                pictureCache: await images.diskUsage(),
+                pictureCacheLimit: await images.diskLimit,
+                database: database.map(Self.databaseSize)
+            )
+        }
+
+        /// The memory macOS charges to this app, as Activity Monitor's Memory column shows it.
+        static func footprint() -> Int? {
+            var info = task_vm_info_data_t()
+            var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+            let result = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+                }
+            }
+            return result == KERN_SUCCESS ? Int(info.phys_footprint) : nil
+        }
+
+        /// The database with its write-ahead log and shared-memory file.
+        static func databaseSize(_ url: URL) -> Int {
+            ["", "-wal", "-shm"].reduce(0) { total, suffix in
+                let path = url.path + suffix
+                let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int
+                return total + (size ?? 0)
+            }
+        }
     }
 
     // MARK: - Trending alert
