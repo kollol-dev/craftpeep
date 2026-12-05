@@ -88,12 +88,13 @@ let subjects = ["ai": Subjects.ai]
         let context = ExprContext(now: now)
         let small = RenderTree.build(definition, size: .small, scope: snapshot.scope, context: context)
         #expect(small.issues.isEmpty)
-        #expect(headlines(small.root) == ["Headline 1", "Headline 2", "Headline 3"])
+        // Every size scrolls, so all twelve stories are there; the small one stops at its own limit of twelve.
+        #expect(headlines(small.root) == (1...12).map { "Headline \($0)" })
 
         let medium = RenderTree.build(definition, size: .medium, scope: snapshot.scope, context: context)
         #expect(medium.issues.isEmpty)
         let mediumTexts = texts(medium.root)
-        #expect(headlines(medium.root).count == 5)
+        #expect(headlines(medium.root).count == 12)
         #expect(mediumTexts.contains("Shipping"))                            // kind tag on the featured story
         #expect(mediumTexts.contains { $0.contains("3 sources") })
         #expect(mediumTexts.contains("B"))                                   // the source's badge letter
@@ -101,7 +102,7 @@ let subjects = ["ai": Subjects.ai]
 
         let large = RenderTree.build(definition, size: .large, scope: snapshot.scope, context: context)
         #expect(large.issues.isEmpty)
-        #expect(headlines(large.root).count == 9)
+        #expect(headlines(large.root).count == 12)
     }
 
     @Test func sourceBadgesAreFixedSizeTilesInTheSourcesColour() async throws {
@@ -446,5 +447,47 @@ func rising(_ id: Int64, _ name: String, language: String?, stars: Int, measured
         #expect(RenderColor("#12") == nil)
         let number = try build(#"{"type":"number","value":"{{ n }}"}"#, ["n": 42])
         #expect(number.root?.text == "42")
+    }
+}
+
+@Suite struct WidgetPictureTests {
+    func pictures(_ node: RenderNode?) -> [String] {
+        guard let node else { return [] }
+        return (node.picture.map { [$0] } ?? []) + node.children.flatMap(pictures)
+    }
+
+    @Test func storiesOfferPictureReferencesNotAddresses() async throws {
+        var withPicture = story(7, "Has a picture")
+        withPicture.imageURL = "https://img.example/wide.jpg"
+        withPicture.imageWidth = 1200
+        var small = story(8, "Has a thumbnail")
+        small.imageURL = "https://img.example/thumb.jpg"
+        small.imageWidth = 240
+        let definition = try widget(view: #"""
+            {"type":"list","each":"{{ data.stories }}","as":"s","item":
+              {"type":"hstack","children":[
+                {"type":"image","url":"{{ s.image }}","width":44,"height":44,"when":"{{ s.image }}"},
+                {"type":"text","text":"{{ s.headline }}{{ s.imageIsWide ? ' (wide)' : '' }}"}]}}
+            """#)
+        let snapshot = await WidgetRuntime.resolve(
+            definition, source: FakeStories([withPicture, small, story(9, "No picture")]), subjects: subjects, now: now
+        )
+        #expect(snapshot.pictures == ["picture:7": "https://img.example/wide.jpg", "picture:8": "https://img.example/thumb.jpg"])
+
+        let result = RenderTree.build(definition, size: .medium, scope: snapshot.scope, context: ExprContext(now: now))
+        #expect(result.issues.isEmpty)
+        #expect(pictures(result.root) == ["picture:7", "picture:8"])
+        #expect(texts(result.root) == ["Has a picture (wide)", "Has a thumbnail", "No picture"])
+        #expect(result.root?.lazy == true)   // a list's rows are made as they scroll into view
+    }
+
+    @Test func aWidgetCannotPointAPictureAtAnAddress() async throws {
+        for address in ["https://tracker.example/pixel.gif", "file:///etc/passwd", "picture:7 https://x", "picture:"] {
+            let definition = try widget(data: "{}", view: #"{"type":"vstack","children":[{"type":"image","url":"\#(address)"},{"type":"text","text":"Still drawn"}]}"#)
+            let result = RenderTree.build(definition, size: .medium, scope: ExprScope([:]), context: ExprContext(now: now))
+            #expect(pictures(result.root).isEmpty, "\(address)")
+            #expect(texts(result.root) == ["Still drawn"])
+            #expect(result.issues.contains { $0.contains("picture from the widget's data") }, "\(address)")
+        }
     }
 }

@@ -1,6 +1,7 @@
 import Updater
 import Domain
 import SwiftUI
+import WidgetRender
 
 @main
 struct CraftPeepApp: App {
@@ -76,6 +77,8 @@ struct CraftPeepApp: App {
 
         Settings {
             SettingsView(model: model, updater: updater)
+                .environment(\.imageStore, model.images)
+                .environment(\.widgetPicture, model.widgetPictureProvider)
         }
     }
 

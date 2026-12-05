@@ -14,11 +14,14 @@ public struct GRDBWidgetInstanceRepository: WidgetInstanceRepository {
             try Row.fetchAll(db, sql: "SELECT * FROM widget_instance ORDER BY created_at, id").map { row in
                 let settingsJSON: String = row["settings"]
                 let created: Int64 = row["created_at"]
+                let placementsJSON: String = row["placements"]
                 return WidgetInstance(
                     id: row["id"], widgetID: row["widget_id"],
                     // Settings that cannot be read are dropped; the widget then uses its defaults.
                     settings: (try? JSONDecoder().decode([String: WidgetSettingValue].self, from: Data(settingsJSON.utf8))) ?? [:],
                     size: row["size"], x: row["x"], y: row["y"], style: row["style"], tint: row["tint"],
+                    displays: row["displays"],
+                    placements: (try? JSONDecoder().decode([String: [Double]].self, from: Data(placementsJSON.utf8))) ?? [:],
                     createdAt: Date(unixSeconds: created)
                 )
             }
@@ -29,17 +32,19 @@ public struct GRDBWidgetInstanceRepository: WidgetInstanceRepository {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let settings = String(decoding: try encoder.encode(instance.settings), as: UTF8.self)
+        let placements = String(decoding: try encoder.encode(instance.placements), as: UTF8.self)
         try await database.writer.write { db in
             try db.execute(
                 sql: """
-                    INSERT INTO widget_instance (id, widget_id, settings, size, x, y, style, tint, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO widget_instance (id, widget_id, settings, size, x, y, style, tint, displays, placements, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, size = excluded.size, x = excluded.x, y = excluded.y,
-                                                  style = excluded.style, tint = excluded.tint
+                                                  style = excluded.style, tint = excluded.tint,
+                                                  displays = excluded.displays, placements = excluded.placements
                     """,
                 arguments: [
                     instance.id, instance.widgetID, settings, instance.size, instance.x, instance.y,
-                    instance.style, instance.tint, instance.createdAt.unixSeconds
+                    instance.style, instance.tint, instance.displays, placements, instance.createdAt.unixSeconds
                 ]
             )
         }

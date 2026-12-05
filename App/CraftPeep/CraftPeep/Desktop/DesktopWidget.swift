@@ -159,39 +159,76 @@ struct WidgetSuggestion: Equatable {
     let replacing: String?
 }
 
-/// Owns the desktop-level windows, one per widget. These are ordinary AppKit windows placed just above
-/// the desktop icons and below every normal window; they are not system (WidgetKit) widgets.
+/// Owns the desktop-level windows: one per widget, or one per widget and display when the widget is
+/// shown on all displays. These are ordinary AppKit windows placed just above the desktop icons and below
+/// every normal window; they are not system (WidgetKit) widgets.
 final class DesktopWidgetController: NSObject, NSWindowDelegate {
-    private var panels: [String: NSPanel] = [:]
-    private var sizes: [String: WidgetSize] = [:]
+    /// Which widget a window shows, and on which display when it is one of several copies.
+    private struct PanelKey: Hashable {
+        let instanceID: String
+        let display: String?
+    }
+
+    private var panels: [PanelKey: NSPanel] = [:]
+    private var sizes: [PanelKey: WidgetSize] = [:]
+    private var lastItems: [DesktopWidgetItem] = []
     private weak var model: AppModel?
+    private var screenObserver: NSObjectProtocol?
 
     func sync(model: AppModel, items: [DesktopWidgetItem]) {
         self.model = model
-        let wanted = Set(items.map(\.id))
-        for (id, panel) in panels where !wanted.contains(id) {
-            panel.orderOut(nil)
-            panels[id] = nil
-            sizes[id] = nil
+        lastItems = items
+        observeScreens()
+        let screens = NSScreen.screens.compactMap { screen in Self.identifier(of: screen).map { (screen, $0) } }
+
+        var wanted: [(PanelKey, DesktopWidgetItem, NSScreen?)] = []
+        for item in items {
+            if item.instance.displays == "all", !screens.isEmpty {
+                wanted += screens.map { (PanelKey(instanceID: item.id, display: $0.1), item, $0.0) }
+            } else {
+                wanted.append((PanelKey(instanceID: item.id, display: nil), item, nil))
+            }
         }
-        for (index, item) in items.enumerated() {
-            if let panel = panels[item.id] {
-                if sizes[item.id] != item.size {
+
+        let keep = Set(wanted.map(\.0))
+        for (key, panel) in panels where !keep.contains(key) {
+            panel.orderOut(nil)
+            panels[key] = nil
+            sizes[key] = nil
+        }
+        for (index, (key, item, screen)) in wanted.enumerated() {
+            if let panel = panels[key] {
+                if sizes[key] != item.size {
                     // Keep the top-left corner where the user put it when the size changes.
                     let top = panel.frame.maxY
                     panel.setContentSize(item.size.contentSize)
                     panel.setFrameTopLeftPoint(NSPoint(x: panel.frame.minX, y: top))
                 }
             } else {
-                let panel = makePanel(model: model, item: item, index: index)
-                panels[item.id] = panel
+                let origin = screen.map { Self.origin(for: item.instance, size: item.size.contentSize, on: $0, display: key.display ?? "") }
+                    ?? Self.origin(for: item.instance, size: item.size.contentSize, index: index)
+                let panel = makePanel(model: model, item: item, origin: origin)
+                panels[key] = panel
                 panel.orderFront(nil)
             }
-            sizes[item.id] = item.size
+            sizes[key] = item.size
         }
     }
 
-    private func makePanel(model: AppModel, item: DesktopWidgetItem, index: Int) -> NSPanel {
+    /// Displays come and go (a laptop docked or a projector unplugged); copies follow them.
+    private func observeScreens() {
+        guard screenObserver == nil else { return }
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let model = self.model else { return }
+                self.sync(model: model, items: self.lastItems)
+            }
+        }
+    }
+
+    private func makePanel(model: AppModel, item: DesktopWidgetItem, origin: NSPoint) -> NSPanel {
         let size = item.size.contentSize
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
@@ -206,17 +243,28 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
-        panel.contentView = NSHostingView(rootView: DesktopWidgetView(model: model, instanceID: item.id))
-        panel.setFrameOrigin(Self.origin(for: item.instance, size: size, index: index))
+        panel.contentView = NSHostingView(
+            rootView: DesktopWidgetView(model: model, instanceID: item.id)
+                .environment(\.imageStore, model.images)
+                .environment(\.widgetPicture, model.widgetPictureProvider)
+        )
+        panel.setFrameOrigin(origin)
         panel.delegate = self
         return panel
     }
 
     func windowDidMove(_ notification: Notification) {
         guard let moved = notification.object as? NSPanel,
-              let id = panels.first(where: { $0.value === moved })?.key else { return }
+              let key = panels.first(where: { $0.value === moved })?.key else { return }
         let origin = moved.frame.origin
-        Task { await model?.widgetMoved(id, to: origin) }
+        Task { await model?.widgetMoved(key.instanceID, to: origin, display: key.display) }
+    }
+
+    /// A display's lasting identifier, so a copy returns to the same place when that display does.
+    static func identifier(of screen: NSScreen) -> String? {
+        guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String
     }
 
     /// The saved position if it is still on a connected screen; otherwise the top-right of the main
@@ -231,6 +279,25 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
         let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let step = CGFloat(index % 6) * 28
         return NSPoint(x: visible.maxX - size.width - 24 - step, y: visible.maxY - size.height - 24 - step)
+    }
+
+    /// Where a copy goes on one display: where the user put it on that display, or else the same distance
+    /// from the top-right corner as the widget's own position on its display.
+    static func origin(for instance: WidgetInstance, size: NSSize, on screen: NSScreen, display: String) -> NSPoint {
+        let visible = screen.visibleFrame
+        if let saved = instance.placements[display], saved.count == 2 {
+            let frame = NSRect(x: saved[0], y: saved[1], width: size.width, height: size.height)
+            if visible.intersects(frame.insetBy(dx: 40, dy: 40)) { return frame.origin }
+        }
+        var fromRight: CGFloat = 24, fromTop: CGFloat = 24
+        if let x = instance.x, let y = instance.y,
+           let home = NSScreen.screens.first(where: { $0.visibleFrame.contains(NSPoint(x: x + size.width / 2, y: y + size.height / 2)) }) {
+            fromRight = max(0, home.visibleFrame.maxX - CGFloat(x) - size.width)
+            fromTop = max(0, home.visibleFrame.maxY - CGFloat(y) - size.height)
+        }
+        let x = min(max(visible.minX, visible.maxX - size.width - fromRight), visible.maxX - size.width)
+        let y = min(max(visible.minY, visible.maxY - size.height - fromTop), visible.maxY - size.height)
+        return NSPoint(x: x, y: y)
     }
 }
 
@@ -286,6 +353,16 @@ struct DesktopWidgetView: View {
                             set: { if $0 { Task { await model.setWidgetAppearance(instanceID, tint: tint) } } }
                         ))
                     }
+                }
+                Menu("Show On") {
+                    Toggle("This Display", isOn: Binding(
+                        get: { item?.instance.displays != "all" },
+                        set: { if $0 { Task { await model.setWidgetDisplays(instanceID, all: false) } } }
+                    ))
+                    Toggle("All Displays", isOn: Binding(
+                        get: { item?.instance.displays == "all" },
+                        set: { if $0 { Task { await model.setWidgetDisplays(instanceID, all: true) } } }
+                    ))
                 }
                 Menu("Size") {
                     ForEach([WidgetSize.small, .medium, .large], id: \.self) { size in
@@ -491,7 +568,13 @@ struct DesktopWidgetContent: View {
                 .controlSize(.small)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready(let node, _, _):
-            WidgetView(node: node, accent: appearance.accent, onAction: perform)
+            // Longer lists scroll; rows and their pictures are made only as they come into view.
+            ScrollView(.vertical) {
+                WidgetView(node: node, accent: appearance.accent, onAction: perform)
+                    .padding(.bottom, 18)
+            }
+            .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize)
         case .empty(let text):
             message(text, symbol: "tray")
         case .failed(let reason):

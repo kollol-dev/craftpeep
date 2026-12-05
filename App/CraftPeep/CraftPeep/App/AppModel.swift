@@ -6,6 +6,7 @@ import Images
 import Ingestion
 import Intelligence
 import Observation
+import SwiftUI
 import Persistence
 import WidgetBuilder
 import WidgetExpr
@@ -818,6 +819,7 @@ final class AppModel {
             repositories: StoreRepositories(store: services.repositories),
             subjects: ["ai": Subjects.ai]
         )
+        widgetPictures.merge(snapshot.pictures) { _, new in new }
         // Remember which story each link belongs to, so opening one can mark it read.
         var links: [String: Int64] = [:]
         if case .object(let data)? = snapshot.variables["data"] {
@@ -842,6 +844,18 @@ final class AppModel {
             return (.ready(root, asOf: asOf, unread: Self.unreadCount(in: snapshot)), links)
         }
         return (.failed("The widget has nothing to draw."), links)
+    }
+
+    /// Picture references widgets have been given, and the addresses they stand for.
+    private(set) var widgetPictures: [String: String] = [:]
+
+    /// How widgets draw a picture reference: through the same loader, limits and setting as the main window.
+    var widgetPictureProvider: WidgetPictureProvider {
+        WidgetPictureProvider { [weak self] reference, points in
+            AnyView(FeedPicture(address: self?.widgetPictures[reference], points: points) {
+                Rectangle().fill(.quaternary)
+            })
+        }
     }
 
     /// Recomputes every desktop widget and makes the windows on screen match what is stored.
@@ -928,14 +942,26 @@ final class AppModel {
         await updateWidget(id) { $0.settings[key] = value }
     }
 
-    /// Called when the user has dragged a widget. Stored quietly; nothing needs redrawing.
-    func widgetMoved(_ id: String, to origin: CGPoint) async {
-        guard let current = widgets.first(where: { $0.id == id })?.instance,
-              current.x != Double(origin.x) || current.y != Double(origin.y) else { return }
-        await updateWidget(id, refresh: false) {
-            $0.x = Double(origin.x)
-            $0.y = Double(origin.y)
+    /// Called when the user has dragged a widget, or one display's copy of it. Stored quietly; nothing
+    /// needs redrawing.
+    func widgetMoved(_ id: String, to origin: CGPoint, display: String? = nil) async {
+        guard let current = widgets.first(where: { $0.id == id })?.instance else { return }
+        let point = [Double(origin.x), Double(origin.y)]
+        if let display {
+            guard current.placements[display] != point else { return }
+            await updateWidget(id, refresh: false) { $0.placements[display] = point }
+        } else {
+            guard current.x != point[0] || current.y != point[1] else { return }
+            await updateWidget(id, refresh: false) {
+                $0.x = point[0]
+                $0.y = point[1]
+            }
         }
+    }
+
+    /// Shows a widget on every connected display, or only where the user put it.
+    func setWidgetDisplays(_ id: String, all: Bool) async {
+        await updateWidget(id) { $0.displays = all ? "all" : "one" }
     }
 
     /// The first widget build kept one widget's choices in preferences. Carry them over once.

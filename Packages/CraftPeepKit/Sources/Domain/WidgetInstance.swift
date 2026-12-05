@@ -42,12 +42,19 @@ public struct WidgetInstance: Sendable, Equatable, Identifiable {
     public var style: String
     /// The accent colour's name, used for the header and, in the tinted style, the whole background.
     public var tint: String
+    /// "one" shows the widget where the user put it; "all" puts a copy on every connected display.
+    public var displays: String
+    /// Bottom-left corner of each copy when shown on all displays, keyed by the display's identifier.
+    public var placements: [String: [Double]]
     public var createdAt: Date
 
     public init(
         id: String, widgetID: String, settings: [String: WidgetSettingValue] = [:], size: String = "medium",
-        x: Double? = nil, y: Double? = nil, style: String = "automatic", tint: String = "blue", createdAt: Date
+        x: Double? = nil, y: Double? = nil, style: String = "automatic", tint: String = "blue",
+        displays: String = "one", placements: [String: [Double]] = [:], createdAt: Date
     ) {
+        self.displays = displays
+        self.placements = placements
         self.style = style
         self.tint = tint
         self.id = id

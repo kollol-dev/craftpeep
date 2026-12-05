@@ -3,6 +3,7 @@ import AppKit
 import Domain
 import WidgetSpec
 import SwiftUI
+import WidgetRender
 
 /// Development aid: lets a build photograph its own windows so the UI can be checked without
 /// screen-recording permission. Does nothing unless CRAFTPEEP_SNAPSHOT is set. Not compiled into Release.
@@ -17,6 +18,7 @@ enum DebugSnapshot {
     static func scheduleIfRequested(model: AppModel) {
         guard let value = ProcessInfo.processInfo.environment["CRAFTPEEP_SNAPSHOT"] else { return }
         let options = Set(value.split(separator: ",").map(String.init))
+        Self.model = model
 
         Task {
             try? await Task.sleep(for: .seconds(4))
@@ -78,10 +80,14 @@ enum DebugSnapshot {
 
     private static var extraWindows: [NSWindow] = []
 
+    private static weak var model: AppModel?
+
     private static func show(_ view: some View, title: String, size: NSSize) {
         // A fixed-size window with a plain hosting view. Letting the hosting controller size the
         // window from a TabView raised a layout exception.
-        let hosting = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: view
+            .environment(\.imageStore, model?.images)
+            .environment(\.widgetPicture, model?.widgetPictureProvider ?? WidgetPictureProvider { _, _ in AnyView(EmptyView()) }))
         hosting.sizingOptions = []
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),

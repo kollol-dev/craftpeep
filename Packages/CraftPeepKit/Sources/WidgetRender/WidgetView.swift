@@ -1,6 +1,28 @@
 import SwiftUI
 import WidgetSpec
 
+/// Draws a picture reference at a size. The host supplies it, since only the host may load pictures.
+public struct WidgetPictureProvider: Sendable {
+    public let draw: @MainActor @Sendable (_ reference: String, _ points: CGFloat) -> AnyView
+
+    public init(draw: @escaping @MainActor @Sendable (_ reference: String, _ points: CGFloat) -> AnyView) {
+        self.draw = draw
+    }
+
+    static let placeholder = WidgetPictureProvider { _, _ in AnyView(Rectangle().fill(.quaternary)) }
+}
+
+private struct WidgetPictureKey: EnvironmentKey {
+    static let defaultValue = WidgetPictureProvider.placeholder
+}
+
+extension EnvironmentValues {
+    public var widgetPicture: WidgetPictureProvider {
+        get { self[WidgetPictureKey.self] }
+        set { self[WidgetPictureKey.self] = newValue }
+    }
+}
+
 /// Draws a render tree with native SwiftUI views. It cannot fetch, evaluate or run anything;
 /// actions are handed to the host.
 public struct WidgetView: View {
@@ -24,6 +46,7 @@ private struct NodeView: View {
     let node: RenderNode
     let accent: Color
     let onAction: (RenderAction) -> Void
+    @Environment(\.widgetPicture) private var picture
 
     var body: some View {
         styled
@@ -47,11 +70,24 @@ private struct NodeView: View {
     @ViewBuilder
     private var content: some View {
         switch node.kind {
+        case .vstack where node.lazy:
+            LazyVStack(alignment: horizontal, spacing: node.spacing.map { CGFloat($0) }) { children }
+                .frame(maxWidth: .infinity, alignment: frameAlignment)
         case .vstack:
             VStack(alignment: horizontal, spacing: node.spacing.map { CGFloat($0) }) { children }
                 .frame(maxWidth: .infinity, alignment: frameAlignment)
+        case .image:
+            // The frame decides the size and the picture fills it, cropped; it never sizes the frame itself.
+            Color.clear
+                .frame(width: node.width.map { CGFloat($0) }, height: CGFloat(node.height ?? 120))
+                .frame(maxWidth: node.width == nil ? .infinity : nil)
+                .overlay { picture.draw(node.picture ?? "", CGFloat(max(node.width ?? 360, node.height ?? 0))) }
+                .clipShape(RoundedRectangle(cornerRadius: CGFloat(node.radius ?? 0), style: .continuous))
+                .accessibilityHidden(true)
         case .hstack:
-            HStack(alignment: .firstTextBaseline, spacing: node.spacing.map { CGFloat($0) }) { children }
+            // Pictures have no text baseline; a row with one lines up along the top instead.
+            HStack(alignment: node.children.contains { $0.kind == .image } ? .top : .firstTextBaseline,
+                   spacing: node.spacing.map { CGFloat($0) }) { children }
         case .zstack:
             ZStack(alignment: frameAlignment) { children }
         case .spacer:

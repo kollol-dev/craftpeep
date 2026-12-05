@@ -24,6 +24,9 @@ public struct WidgetSnapshot: Sendable, Equatable {
     public var issues: [String]
     /// True when the widget asked the store for something and nothing matched.
     public var hasNoResults: Bool
+    /// Picture references a widget may draw, mapped to the address the host loads. A widget file only
+    /// ever sees the reference ("picture:42"), so it cannot point a picture anywhere else.
+    public var pictures: [String: String] = [:]
 
     public var scope: ExprScope { ExprScope(variables) }
 }
@@ -123,6 +126,7 @@ public enum WidgetRuntime {
         var issues: [String] = []
         var queried = false
         var foundStories = false
+        var pictures: [String: String] = [:]
 
         for (name, dataSource) in (definition.data ?? [:]).sorted(by: { $0.key < $1.key }) {
             switch dataSource.type {
@@ -157,6 +161,9 @@ public enum WidgetRuntime {
                     let stories = try await source.stories(filter, ranked: ranked, limit: limit)
                     foundStories = foundStories || !stories.isEmpty
                     data[name] = .array(stories.prefix(limit).map(value))
+                    for story in stories.prefix(limit) {
+                        if let address = story.imageURL { pictures[pictureReference(story)] = address }
+                    }
                 } catch {
                     data[name] = .array([])
                     issues.append("data.\(name): \((error as? QueryError)?.message ?? "could not read stories")")
@@ -172,7 +179,8 @@ public enum WidgetRuntime {
             variables: ["data": .object(data), "settings": .object(settings), "now": .date(now)],
             asOf: now,
             issues: issues,
-            hasNoResults: queried && !foundStories
+            hasNoResults: queried && !foundStories,
+            pictures: pictures
         )
     }
 
@@ -264,9 +272,15 @@ public enum WidgetRuntime {
             "points": story.score.map { .number(Double($0)) } ?? .null,
             "comments": story.commentCount.map { .number(Double($0)) } ?? .null,
             "isRead": .bool(story.isRead),
-            "isSaved": .bool(story.isSaved)
+            "isSaved": .bool(story.isSaved),
+            // A reference, not an address: the host looks it up. Null when the feed offered no picture.
+            "image": story.imageURL == nil ? .null : .string(pictureReference(story)),
+            // Wide enough to fill a banner without looking blurry.
+            "imageIsWide": .bool(story.imageURL != nil && (story.imageWidth ?? 600) >= 400)
         ])
     }
+
+    static func pictureReference(_ story: ClusterSummary) -> String { "picture:\(story.id)" }
 
     /// What a widget's expressions can read about a repository.
     static func value(_ item: RisingRepository, now: Date) -> ExprValue {

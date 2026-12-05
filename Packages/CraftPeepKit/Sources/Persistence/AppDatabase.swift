@@ -273,6 +273,12 @@ public final class AppDatabase: Sendable {
             try db.execute(sql: "UPDATE source SET etag = NULL, last_modified = NULL")
         }
 
+        migrator.registerMigration("v14-widget-displays") { db in
+            // Whether a widget shows on one display or all of them, and where each copy sits.
+            try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN displays TEXT NOT NULL DEFAULT 'one'")
+            try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN placements TEXT NOT NULL DEFAULT '{}'")
+        }
+
         return migrator
     }
 }

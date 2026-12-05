@@ -6,7 +6,7 @@ import WidgetSpec
 /// without a screen; the SwiftUI layer only maps it to views.
 public struct RenderNode: Sendable, Equatable {
     public enum Kind: Sendable, Equatable {
-        case vstack, hstack, zstack, spacer, divider, text, icon, badge, button
+        case vstack, hstack, zstack, spacer, divider, text, icon, badge, button, image
     }
 
     public var kind: Kind
@@ -26,6 +26,10 @@ public struct RenderNode: Sendable, Equatable {
     public var width: Double?
     public var height: Double?
     public var design: String?
+    /// For `.image`: a picture reference from the widget's data ("picture:42"), never an address.
+    public var picture: String?
+    /// For the stack a list becomes: rows are made only as they scroll into view.
+    public var lazy = false
 
     public init(kind: Kind) {
         self.kind = kind
@@ -135,8 +139,19 @@ public enum RenderTree {
                 node.symbol = symbol
             case .list:
                 node = RenderNode(kind: .vstack)
+                node.lazy = true
                 node.children = listItems(component, scope: scope)
-            case .image, .progress, .chart:
+            case .image:
+                // Only a reference the store handed out. A web address in a widget file is refused, so a
+                // widget can never make CraftPeep contact a server of its choosing.
+                guard let reference = string(component.url, scope), !reference.isEmpty else { return nil }
+                guard reference.range(of: #"^picture:[0-9]{1,19}$"#, options: .regularExpression) != nil else {
+                    if issues.count < 10 { issues.append("an image must use a picture from the widget's data, such as {{ s.image }}") }
+                    return nil
+                }
+                node = RenderNode(kind: .image)
+                node.picture = reference
+            case .progress, .chart:
                 // In the vocabulary, not drawn yet. Left out rather than faked.
                 if issues.count < 10 { issues.append("'\(component.type.rawValue)' is not drawn in this version") }
                 return nil
