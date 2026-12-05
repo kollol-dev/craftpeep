@@ -39,6 +39,13 @@ enum DebugSnapshot {
                 model.selection = model.stories.first?.id
                 model.selectedRepositoryID = model.repositories.first?.id
             }
+            // "usage" takes real memory readings quickly, so the App Usage graph has a line to draw.
+            if options.contains("usage") {
+                for _ in 0..<30 {
+                    model.recordMemoryReadingForSnapshot()
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
             if options.contains("panels") {
                 await model.loadGalleryPreviews()
                 for definition in model.gallery {
@@ -115,6 +122,9 @@ enum DebugSnapshot {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
         for (index, window) in NSApp.windows.enumerated() where window.isVisible {
+            // Draw everything now: after a resize, parts not yet redrawn come out black.
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.display()
             // The frame view includes the title bar and toolbar; contentView alone does not.
             guard let view = window.contentView?.superview ?? window.contentView,
                   let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }

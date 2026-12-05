@@ -837,7 +837,7 @@ final class AppModel {
             source: StoreStories(intelligence: services.intelligence),
             repositories: StoreRepositories(store: services.repositories),
             topics: DetectedTopics(topics: usesTopics ? await widgetTopics() : []),
-            usage: AppUsage(images: images, database: databaseURL),
+            usage: AppUsage(images: images, database: databaseURL, history: memoryReadings),
             subjects: ["ai": Subjects.ai]
         )
         widgetPictures.merge(snapshot.pictures) { _, new in new }
@@ -1244,6 +1244,18 @@ final class AppModel {
     private static let unusedPictureAge: TimeInterval = 30 * 86_400
     private static let usageTick: Duration = .seconds(60)
     private var memoryPressure: DispatchSourceMemoryPressure?
+    /// One memory reading a minute for the last hour, for the App Usage graph. Kept in memory only.
+    private var memoryReadings: [Int] = []
+
+    #if DEBUG
+    func recordMemoryReadingForSnapshot() { recordMemoryReading() }
+    #endif
+
+    private func recordMemoryReading() {
+        guard let reading = AppUsage.footprint() else { return }
+        memoryReadings.append(reading)
+        if memoryReadings.count > 60 { memoryReadings.removeFirst(memoryReadings.count - 60) }
+    }
 
     /// Keeps CraftPeep's own caches in bounds without the user doing anything: the disk limit from
     /// Settings, pictures unused for 30 days removed at launch, and decoded pictures freed whenever
@@ -1265,8 +1277,10 @@ final class AppModel {
         source.activate()
         memoryPressure = source
 
+        recordMemoryReading()
         while !Task.isCancelled {
             try? await Task.sleep(for: Self.usageTick, tolerance: .seconds(10))
+            recordMemoryReading()
             await refreshUsageWidgets()
         }
     }
@@ -1294,14 +1308,18 @@ final class AppModel {
     private struct AppUsage: WidgetUsageSource {
         let images: ImageStore
         let database: URL?
+        let history: [Int]
 
         func usage() async -> WidgetUsage {
-            WidgetUsage(
-                memory: Self.footprint(),
+            let now = Self.footprint()
+            // The graph ends at the figure shown beside it.
+            return WidgetUsage(
+                memory: now,
                 picturesInMemory: await images.memoryUsage(),
                 pictureCache: await images.diskUsage(),
                 pictureCacheLimit: await images.diskLimit,
-                database: database.map(Self.databaseSize)
+                database: database.map(Self.databaseSize),
+                memoryHistory: history + (now.map { [$0] } ?? [])
             )
         }
 

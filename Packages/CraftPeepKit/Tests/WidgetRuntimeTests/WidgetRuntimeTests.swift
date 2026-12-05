@@ -608,3 +608,58 @@ struct FakeUsage: WidgetUsageSource {
         #expect(result.issues.isEmpty)
     }
 }
+
+@Suite struct ChartNodeTests {
+    func charts(_ node: RenderNode?) -> [RenderNode] {
+        guard let node else { return [] }
+        return (node.kind == .chart ? [node] : []) + node.children.flatMap(charts)
+    }
+
+    func build(_ values: String, kind: String = "area") async throws -> RenderResult {
+        let definition = try widget(
+            data: #"{"v":{"type":"static","value":[\#(values)]}}"#,
+            view: #"{"type":"vstack","children":[{"type":"chart","kind":"\#(kind)","series":"{{ data.v }}","height":50}]}"#
+        )
+        let snapshot = await WidgetRuntime.resolve(definition, source: FakeStories([]), subjects: subjects, now: now)
+        return RenderTree.build(definition, size: .medium, scope: snapshot.scope, context: ExprContext(now: now))
+    }
+
+    @Test func drawsNumbersOnlyAndCapsThePoints() async throws {
+        let result = try await build(#"1, 2, "three", 4"#)
+        #expect(result.issues.isEmpty)
+        let chart = try #require(charts(result.root).first)
+        #expect(chart.series == [1, 2, 4])
+        #expect(chart.chartStyle == .area)
+
+        let long = (1...300).map(String.init).joined(separator: ",")
+        let capped = try #require(charts(try await build(long, kind: "columns").root).first)
+        #expect(capped.series.count == RenderTree.maximumChartPoints)
+        #expect(capped.series.last == 300)   // the newest readings are kept
+        #expect(capped.chartStyle == .columns)
+    }
+
+    @Test func oneReadingSaysSoInsteadOfDrawingALine() async throws {
+        let result = try await build("42")
+        #expect(charts(result.root).isEmpty)
+        #expect(texts(result.root) == ["Collecting data…"])
+    }
+
+    @Test func appUsageGraphsTheMemoryHistoryInMegabytes() async throws {
+        struct History: WidgetUsageSource {
+            func usage() async -> WidgetUsage {
+                WidgetUsage(memory: 300 * 1_048_576, picturesInMemory: 0, pictureCache: 0, pictureCacheLimit: 200 * 1_048_576,
+                            database: 1_048_576, memoryHistory: [280 * 1_048_576, 310 * 1_048_576, 300 * 1_048_576])
+            }
+        }
+        let widget = try #require(try BundledWidgets.all().first { $0.id == "com.craftpeep.app-usage" })
+        let snapshot = await WidgetRuntime.resolve(widget, source: FakeStories([]), usage: History(), subjects: subjects, now: now)
+        for size in [WidgetSize.small, .medium, .large] {
+            let result = RenderTree.build(widget, size: size, scope: snapshot.scope, context: ExprContext(now: now))
+            #expect(result.issues.isEmpty)
+            #expect(charts(result.root).first?.series == [280, 310, 300], "\(size)")
+        }
+        let medium = RenderTree.build(widget, size: .medium, scope: snapshot.scope, context: ExprContext(now: now))
+        #expect(texts(medium.root).contains("Memory · 3 min"))
+        #expect(texts(medium.root).contains("280 MB – 310 MB"))
+    }
+}

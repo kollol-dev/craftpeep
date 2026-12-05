@@ -42,7 +42,7 @@ struct StoryCardsView: View {
                                 .contextMenu { rowMenu(hero) }
                         }
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 380), spacing: Spacing.block)],
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: Spacing.block)],
                               alignment: .leading, spacing: Spacing.block) {
                         ForEach(gridStories) { item in
                             StoryCard(

@@ -6,7 +6,7 @@ import WidgetSpec
 /// without a screen; the SwiftUI layer only maps it to views.
 public struct RenderNode: Sendable, Equatable {
     public enum Kind: Sendable, Equatable {
-        case vstack, hstack, zstack, spacer, divider, text, icon, badge, button, image
+        case vstack, hstack, zstack, spacer, divider, text, icon, badge, button, image, chart
     }
 
     public var kind: Kind
@@ -30,6 +30,13 @@ public struct RenderNode: Sendable, Equatable {
     public var picture: String?
     /// For the stack a list becomes: rows are made only as they scroll into view.
     public var lazy = false
+    /// For `.chart`: the values, oldest first, and how to draw them.
+    public var series: [Double] = []
+    public var chartStyle: ChartStyle = .line
+
+    public enum ChartStyle: String, Sendable, Equatable {
+        case line, area, sparkline, columns
+    }
 
     public init(kind: Kind) {
         self.kind = kind
@@ -85,6 +92,8 @@ public enum RenderTree {
     /// Upper bounds, so no widget file can ask for an unreasonable amount of drawing.
     static let maximumNodes = 600
     static let maximumListItems = 50
+    /// Points a chart draws; older ones are dropped.
+    public static let maximumChartPoints = 240
     static let maximumTextLength = 500
 
     public static func build(
@@ -160,7 +169,25 @@ public enum RenderTree {
                 }
                 node = RenderNode(kind: .image)
                 node.picture = reference
-            case .progress, .chart:
+            case .chart:
+                // Numbers only, at most a few hundred; anything else in the series is skipped.
+                guard let template = component.series, case .array(let values)? = evaluate(template, scope) else { return nil }
+                let numbers = values.compactMap { value -> Double? in
+                    if case .number(let number) = value, number.isFinite { return number }
+                    return nil
+                }.suffix(RenderTree.maximumChartPoints)
+                if numbers.count < 2 {
+                    // One reading is not a line. Say so rather than drawing something that looks like data.
+                    node = RenderNode(kind: .text)
+                    node.text = "Collecting data…"
+                    node.color = .secondary
+                    node.size = .caption
+                    return node
+                }
+                node = RenderNode(kind: .chart)
+                node.series = Array(numbers)
+                node.chartStyle = component.kind.flatMap(RenderNode.ChartStyle.init(rawValue:)) ?? .line
+            case .progress:
                 // In the vocabulary, not drawn yet. Left out rather than faked.
                 if issues.count < 10 { issues.append("'\(component.type.rawValue)' is not drawn in this version") }
                 return nil
