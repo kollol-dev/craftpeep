@@ -10,6 +10,16 @@ struct StoryDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.block) {
+                // Only a wide picture is worth the space here; a small thumbnail would be enlarged and blurry.
+                if let address = story.imageURL, (story.imageWidth ?? 600) >= 400 {
+                    FeedPicture(address: address, points: 720, isOpenedStory: true) {
+                        Color.source(story.sourceNames.first ?? "?").opacity(0.12)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+                }
                 header
                 if let excerpt = story.excerpt {
                     Text(excerpt)

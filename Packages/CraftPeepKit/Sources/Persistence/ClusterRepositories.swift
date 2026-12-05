@@ -138,7 +138,13 @@ public struct GRDBClusterRepository: ClusterRepository {
                      (SELECT name FROM cluster_entity WHERE cluster_id = c.id ORDER BY name)) AS entity_names,
                   (SELECT a.discussion_url FROM article a
                    WHERE a.cluster_id = c.id AND a.discussion_url IS NOT NULL
-                   ORDER BY a.score DESC LIMIT 1) AS discussion_url
+                   ORDER BY a.score DESC LIMIT 1) AS discussion_url,
+                  (SELECT image FROM
+                     (SELECT a.image_url || char(31) || COALESCE(a.image_width, '') AS image,
+                             COALESCE(a.image_width, 600) >= 400 AS wide, a.id = la.id AS lead,
+                             COALESCE(a.image_width, 0) AS width, a.id AS article_id
+                      FROM article a WHERE a.cluster_id = c.id AND a.image_url IS NOT NULL)
+                   ORDER BY wide DESC, lead DESC, width DESC, article_id LIMIT 1) AS image
                 FROM cluster c JOIN article la ON la.id = c.lead_article_id
                 LEFT JOIN cluster_state st ON st.cluster_id = c.id
                 WHERE c.last_seen_at >= ?
@@ -315,6 +321,7 @@ public struct GRDBClusterRepository: ClusterRepository {
         let last: Int64 = row["last_seen_at"]
         let kind: String? = row["kind"]
         let confidence: String? = row["kind_confidence"]
+        let image = (row["image"] as String?)?.split(separator: "\u{1F}", omittingEmptySubsequences: false)
         return ClusterSummary(
             id: row["id"],
             headline: row["headline"],
@@ -337,7 +344,9 @@ public struct GRDBClusterRepository: ClusterRepository {
             entities: list("entity_names"),
             readAt: (row["read_at"] as Int64?).map(Date.init(unixSeconds:)),
             savedAt: (row["saved_at"] as Int64?).map(Date.init(unixSeconds:)),
-            isFavourite: (row["favourite"] as Int64) == 1
+            isFavourite: (row["favourite"] as Int64) == 1,
+            imageURL: image.flatMap { $0.first.map(String.init) },
+            imageWidth: image.flatMap { $0.count > 1 ? Int($0[1]) : nil }
         )
     }
 }

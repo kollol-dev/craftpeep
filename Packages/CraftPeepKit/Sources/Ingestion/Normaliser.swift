@@ -65,7 +65,9 @@ public enum Normaliser {
             score: item.score.flatMap { $0 >= 0 ? $0 : nil },
             commentCount: item.commentCount.flatMap { $0 >= 0 ? $0 : nil },
             discussionURL: discussion,
-            publisher: publisher
+            publisher: publisher,
+            imageURL: imageURL(item.imageURL, article: url),
+            imageWidth: item.imageWidth.flatMap { (1...20_000).contains($0) ? $0 : nil }
         )
     }
 
@@ -81,6 +83,16 @@ public enum Normaliser {
             }
         }
         return title
+    }
+
+    /// The feed's picture as an absolute web address, resolved against the article, or nil.
+    static func imageURL(_ raw: String?, article: URL) -> String? {
+        guard let raw, raw.count <= 2048 else { return nil }
+        let decoded = HTMLText.decodeEntities(raw)
+        // Protocol-relative addresses ("//cdn…") take the article's scheme.
+        guard let url = URLCanonicaliser.webURL(decoded, relativeTo: article.absoluteString) else { return nil }
+        let string = url.absoluteString
+        return string.count <= 2048 ? string : nil
     }
 
     /// A date in the future or before the web existed is a feed bug or a scheduled post. Treat it as

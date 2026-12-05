@@ -43,6 +43,7 @@ public enum FeedParser {
         private var buffer = ""
         private var values: [Field: String] = [:]
         private var atomLink: String?
+        private var images: [FeedImage.Candidate] = []
         private let dates = FeedDateParser()
 
         init(itemLimit: Int) {
@@ -70,9 +71,13 @@ public enum FeedParser {
                     itemDepth = depth
                     values = [:]
                     atomLink = nil
+                    images = []
                 }
                 return
             }
+
+            // Pictures may sit directly in the item or inside a <media:group>.
+            if field == nil, images.count < 20 { collectImage(name, attributes: attributes) }
 
             guard let itemDepth, field == nil, depth == itemDepth + 1 else { return }
 
@@ -133,6 +138,24 @@ public enum FeedParser {
             }
         }
 
+        private func collectImage(_ name: String, attributes: [String: String]) {
+            let width = attributes["width"].flatMap { Int($0.prefix(5)) }
+            switch name {
+            case "media:content":
+                guard let url = attributes["url"],
+                      FeedImage.isImage(medium: attributes["medium"], type: attributes["type"], url: url) else { return }
+                images.append(.init(url: url, width: width, origin: .mediaContent))
+            case "media:thumbnail":
+                guard let url = attributes["url"] else { return }
+                images.append(.init(url: url, width: width, origin: .mediaThumbnail))
+            case "enclosure":
+                guard let url = attributes["url"], attributes["type"]?.lowercased().hasPrefix("image/") == true
+                        || (attributes["type"] == nil && FeedImage.hasImageExtension(url)) else { return }
+                images.append(.init(url: url, width: nil, origin: .enclosure))
+            default: break
+            }
+        }
+
         private func begin(_ newField: Field) {
             field = newField
             fieldDepth = depth
@@ -144,6 +167,15 @@ public enum FeedParser {
             // RSS allows a guid that is the permalink and no <link> at all.
             let link = values[.link] ?? atomLink ?? identifier.flatMap { $0.hasPrefix("http") ? $0 : nil }
             guard let link, let title = values[.title] else { return }
+            var candidates = images
+            if candidates.isEmpty {
+                // Many blogs only have pictures inside the post's HTML; the summary may lack them.
+                if let inline = (values[.content]).flatMap(FeedImage.firstImage(inHTML:))
+                    ?? values[.summary].flatMap(FeedImage.firstImage(inHTML:)) {
+                    candidates.append(inline)
+                }
+            }
+            let image = FeedImage.best(candidates)
 
             items.append(RawItem(
                 externalID: identifier,
@@ -152,7 +184,9 @@ public enum FeedParser {
                 excerpt: values[.summary] ?? values[.content],
                 author: values[.author],
                 publishedAt: (values[.date] ?? values[.updated]).flatMap(dates.parse),
-                publisher: values[.publisher]
+                publisher: values[.publisher],
+                imageURL: image?.url,
+                imageWidth: image?.width
             ))
         }
     }

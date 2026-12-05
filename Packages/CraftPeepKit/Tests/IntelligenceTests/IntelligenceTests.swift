@@ -443,12 +443,16 @@ func digest(
             ids = Dictionary(uniqueKeysWithValues: try await sources.allSources().map { ($0.name, $0.id) })
         }
 
-        func add(_ source: String, _ title: String, url: String, hoursAgo: Double = 2, score: Int? = nil) async throws {
+        func add(
+            _ source: String, _ title: String, url: String, hoursAgo: Double = 2, score: Int? = nil,
+            image: String? = nil, imageWidth: Int? = nil
+        ) async throws {
             let date = now.addingTimeInterval(-hoursAgo * 3600)
             _ = try await articles.upsert([NewArticle(
                 sourceID: ids[source]!, externalID: nil, url: url, canonicalURL: url, title: title, excerpt: "Excerpt for \(title)",
                 author: nil, publishedAt: date, retrievedAt: now, contentHash: title, score: score,
-                discussionURL: source == "Hacker News" ? "https://hn.example/item?id=\(abs(title.hashValue))" : nil
+                discussionURL: source == "Hacker News" ? "https://hn.example/item?id=\(abs(title.hashValue))" : nil,
+                imageURL: image, imageWidth: imageWidth
             )])
         }
     }

@@ -2,6 +2,7 @@ import AI
 import AppKit
 import Domain
 import Foundation
+import Images
 import Ingestion
 import Intelligence
 import Observation
@@ -204,6 +205,26 @@ final class AppModel {
     }
 
     private let services: Services?
+
+    /// Pictures from feeds, loaded only to draw them. Separate from the store so it works without one.
+    let images: ImageStore = {
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        return ImageStore(http: URLSessionHTTPClient(), directory: caches?.appendingPathComponent("CraftPeep/Images"))
+    }()
+
+    /// List or cards, remembered for each kind of view. Overview starts as cards, everything else as a list.
+    private(set) var layouts: [String: StoryLayout] = {
+        let stored = UserDefaults.standard.dictionary(forKey: "storyLayouts") as? [String: String] ?? [:]
+        return stored.compactMapValues(StoryLayout.init(rawValue:))
+    }()
+
+    var layout: StoryLayout {
+        get { layouts[section.rawValue] ?? (section == .overview ? .cards : .list) }
+        set {
+            layouts[section.rawValue] = newValue
+            UserDefaults.standard.set(layouts.mapValues(\.rawValue), forKey: "storyLayouts")
+        }
+    }
 
     private static let topWindow: TimeInterval = 3 * 24 * 3600
     private static let latestWindow: TimeInterval = 14 * 24 * 3600

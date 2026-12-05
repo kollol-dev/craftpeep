@@ -17,6 +17,9 @@ public struct RawItem: Sendable, Equatable {
     public var discussionURL: String?
     /// The original publisher, when the feed is an aggregator that names it (RSS `<source>`).
     public var publisher: String?
+    /// The picture the feed offers for the item, and its width when the feed states one. May be relative.
+    public var imageURL: String?
+    public var imageWidth: Int?
 
     public init(
         externalID: String? = nil,
@@ -28,9 +31,13 @@ public struct RawItem: Sendable, Equatable {
         score: Int? = nil,
         commentCount: Int? = nil,
         discussionURL: String? = nil,
-        publisher: String? = nil
+        publisher: String? = nil,
+        imageURL: String? = nil,
+        imageWidth: Int? = nil
     ) {
         self.publisher = publisher
+        self.imageURL = imageURL
+        self.imageWidth = imageWidth
         self.externalID = externalID
         self.url = url
         self.title = title
@@ -63,6 +70,9 @@ public struct NewArticle: Sendable, Equatable {
     public var discussionURL: String?
     /// The original publisher, for items an aggregator (such as a Google News search feed) passes on.
     public var publisher: String?
+    /// An absolute http(s) address of the feed's picture for the article. Never fetched by the engine.
+    public var imageURL: String?
+    public var imageWidth: Int?
 
     public init(
         sourceID: Int64,
@@ -78,9 +88,13 @@ public struct NewArticle: Sendable, Equatable {
         score: Int? = nil,
         commentCount: Int? = nil,
         discussionURL: String? = nil,
-        publisher: String? = nil
+        publisher: String? = nil,
+        imageURL: String? = nil,
+        imageWidth: Int? = nil
     ) {
         self.publisher = publisher
+        self.imageURL = imageURL
+        self.imageWidth = imageWidth
         self.sourceID = sourceID
         self.externalID = externalID
         self.url = url

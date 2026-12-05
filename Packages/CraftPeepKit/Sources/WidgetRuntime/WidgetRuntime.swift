@@ -304,14 +304,14 @@ public enum WidgetRuntime {
     }
 
     /// The first letter of a name, for a small coloured badge.
-    static func monogram(_ name: String) -> String {
+    public static func monogram(_ name: String) -> String {
         name.first(where: { $0.isLetter || $0.isNumber }).map { String($0).uppercased() } ?? "•"
     }
 
     /// A colour for a source, the same every time for the same name. All readable with white text.
-    static let palette = ["#E5484D", "#F76B15", "#3E63DD", "#0090FF", "#12A594", "#30A46C", "#8E4EC6", "#D6409F", "#5B5BD6", "#978365"]
+    public static let palette = ["#E5484D", "#F76B15", "#3E63DD", "#0090FF", "#12A594", "#30A46C", "#8E4EC6", "#D6409F", "#5B5BD6", "#978365"]
 
-    static func color(for name: String) -> String {
+    public static func color(for name: String) -> String {
         var hash: UInt64 = 5381
         for scalar in name.lowercased().unicodeScalars { hash = (hash &* 33) &+ UInt64(scalar.value) }
         return palette[Int(hash % UInt64(palette.count))]

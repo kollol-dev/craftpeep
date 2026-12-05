@@ -20,6 +20,8 @@ enum DebugSnapshot {
 
         Task {
             try? await Task.sleep(for: .seconds(4))
+            // "refresh" fetches every source first, so stories carry what the current build stores.
+            if options.contains("refresh") { await model.refresh() }
             if let section = SidebarSection.allCases.first(where: { options.contains($0.rawValue) }) {
                 if section == .source {
                     // A busy source, so the list has something in it.
@@ -27,6 +29,8 @@ enum DebugSnapshot {
                 }
                 model.section = section
             }
+            if options.contains("list") { model.layout = .list }
+            if options.contains("cards") { model.layout = .cards }
             try? await Task.sleep(for: .seconds(1))
             if options.contains("select") {
                 model.selection = model.stories.first?.id
@@ -66,7 +70,8 @@ enum DebugSnapshot {
                 show(PulseView(model: model), title: "Pulse", size: NSSize(width: 360, height: 420))
                 show(AISettingsView(model: model), title: "AI Settings", size: NSSize(width: 640, height: 640))
             }
-            try? await Task.sleep(for: .seconds(2))
+            // Pictures load after the cards appear.
+            try? await Task.sleep(for: .seconds(options.contains("refresh") ? 6 : 2))
             capture()
         }
     }

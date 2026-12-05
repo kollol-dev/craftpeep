@@ -263,6 +263,16 @@ public final class AppDatabase: Sendable {
             try db.execute(sql: "ALTER TABLE article ADD COLUMN publisher TEXT")
         }
 
+        migrator.registerMigration("v13-article-image") { db in
+            // The picture the feed itself offers for the article, as an address. Never fetched by the
+            // engine; the app loads it only to draw it. Width when the feed states one.
+            try db.execute(sql: "ALTER TABLE article ADD COLUMN image_url TEXT")
+            try db.execute(sql: "ALTER TABLE article ADD COLUMN image_width INTEGER")
+            // Forget the conditional-request validators once, so the next refresh reads every feed in
+            // full and stories already stored get their pictures instead of a "not modified".
+            try db.execute(sql: "UPDATE source SET etag = NULL, last_modified = NULL")
+        }
+
         return migrator
     }
 }
