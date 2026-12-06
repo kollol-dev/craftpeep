@@ -192,6 +192,9 @@ inspect_app() {
   local entitlements
   entitlements="$(codesign -d --entitlements - --xml "$app" 2>/dev/null || true)"
   check "App Sandbox entitlement is on" 'printf "%s" "$entitlements" | python3 -I -c "import plistlib, sys; sys.exit(0 if plistlib.loads(sys.stdin.buffer.read()).get(\"com.apple.security.app-sandbox\") is True else 1)" 2>/dev/null'
+  # Xcode adds get-task-allow when signing to run locally unless Release turns it off; it would let any
+  # debugger attach to the shipped app.
+  check "no debugger entitlement (get-task-allow)" 'printf "%s" "$entitlements" | python3 -I -c "import plistlib, sys; sys.exit(1 if \"com.apple.security.get-task-allow\" in plistlib.loads(sys.stdin.buffer.read()) else 0)" 2>/dev/null'
   return "$ok"
 }
 

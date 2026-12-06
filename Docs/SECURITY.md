@@ -90,5 +90,5 @@ If executable extensions are ever wanted, they belong in a separate process with
 - Fuzz-style fixtures for the feed parser and spec loader (truncated, oversized, deeply nested, wrong encodings).
 - Injection fixtures: article excerpts containing instructions, used in validator tests for briefing and builder.
 - A test that asserts no log line contains a known fake key after a full ingest-and-summarise run.
-- An entitlement check in CI: the built app's entitlements match an allow-list.
+- Entitlement checks in CI (`verify.sh --packaging`): the app in the built DMG has the App Sandbox on and no `get-task-allow`, which Xcode adds when signing to run locally and Release turns off (`CODE_SIGN_INJECT_BASE_ENTITLEMENTS`); releases up to 0.6.3 shipped with it. Not yet: a full allow-list of entitlements.
 - Review of this document at each milestone that adds a data path.
