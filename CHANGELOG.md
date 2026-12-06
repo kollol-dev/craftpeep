@@ -2,14 +2,14 @@
 
 Significant changes, newest first.
 
-## Unreleased
+## 0.4.0 — 6 December 2026
 
 ### Added
 
-- Widgets snap into place when you let go: onto the screen's edges and their neighbours', a small gap apart, and never on top of one another.
+- Widgets snap into place when you let go: onto the screen's edges and their neighbours', a small gap apart, and not on top of one another when there is room.
 - Arrange Widgets lines your widgets up from the top-right corner of each display; Undo Arrange puts them back.
 - Lock Widget Positions, and Hide All Widgets, remembered between launches. These are in a new Widgets menu, the menu bar item and each widget's right-click menu.
-- Keep on Top keeps a widget above other windows and full-screen apps. With Click Through, clicks pass to the window behind and the widget fades as the pointer comes near.
+- Keep on Top keeps a widget above other windows. With Click Through, clicks pass to the window behind and the widget fades as the pointer comes near.
 - A Glass style, using Liquid Glass on macOS 26.
 - Export Widget Layout and Import Widget Layout save and restore your widgets, their settings and positions as a file. API keys are never included. Importing over your widgets keeps them, and Restore Previous Widgets brings them back.
 
