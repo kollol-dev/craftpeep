@@ -241,6 +241,7 @@ private struct Store {
         first.placements = ["37D8832A-2D66-02CA-B9F7-8F30A301B230": [10, 20.5], "other": [-1440, 0]]
         first.layer = "top"
         first.clickThrough = true
+        first.docked = "right"
         try await repository.save(first)
         #expect(try await repository.allInstances().first == first)
 

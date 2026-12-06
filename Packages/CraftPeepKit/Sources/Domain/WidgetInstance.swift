@@ -51,14 +51,18 @@ public struct WidgetInstance: Sendable, Equatable, Identifiable {
     /// Only for widgets on top: clicks pass through to the window behind, and the widget fades as the
     /// pointer comes near.
     public var clickThrough: Bool
+    /// "left" or "right" when the widget has been flicked off that edge of its display and shows only as
+    /// a tab; nil when it is on screen. `x` and `y` keep where it goes back to.
+    public var docked: String?
     public var createdAt: Date
 
     public init(
         id: String, widgetID: String, settings: [String: WidgetSettingValue] = [:], size: String = "medium",
         x: Double? = nil, y: Double? = nil, style: String = "automatic", tint: String = "blue",
         displays: String = "one", placements: [String: [Double]] = [:], layer: String = "desktop",
-        clickThrough: Bool = false, createdAt: Date
+        clickThrough: Bool = false, docked: String? = nil, createdAt: Date
     ) {
+        self.docked = docked
         self.layer = layer
         self.clickThrough = clickThrough
         self.displays = displays

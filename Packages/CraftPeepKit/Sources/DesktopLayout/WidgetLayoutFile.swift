@@ -30,6 +30,8 @@ public struct WidgetLayoutFile: Codable, Sendable, Equatable {
         public var placements: [String: [Double]]
         public var layer: String
         public var clickThrough: Bool
+        /// Absent in files from 0.4.0.
+        public var docked: String?
     }
 
     /// Writes the widgets on the desktop, dropping any setting their definition marks as secret.
@@ -41,7 +43,7 @@ public struct WidgetLayoutFile: Codable, Sendable, Equatable {
                 settings: instance.settings.filter { !secrets.contains($0.key) },
                 size: instance.size, style: instance.style, tint: instance.tint, displays: instance.displays,
                 x: instance.x, y: instance.y, placements: instance.placements,
-                layer: instance.layer, clickThrough: instance.clickThrough
+                layer: instance.layer, clickThrough: instance.clickThrough, docked: instance.docked
             )
         }
         let encoder = JSONEncoder()
@@ -101,6 +103,7 @@ public struct WidgetLayoutFile: Codable, Sendable, Equatable {
                 displays: widget.displays == "all" ? "all" : "one",
                 placements: checkedPlacements(widget.placements),
                 layer: layer, clickThrough: layer == "top" && widget.clickThrough,
+                docked: ["left", "right"].contains(widget.docked ?? "") ? widget.docked : nil,
                 // Kept in the file's order, oldest first, as the desktop lists them.
                 createdAt: now.addingTimeInterval(Double(index))
             ))

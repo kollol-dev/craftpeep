@@ -42,7 +42,7 @@ private func widget(_ id: String = "test.gauge", settings: String = "{}", size: 
         let original = [
             WidgetInstance(id: "a", widgetID: "test.gauge", settings: ["title": .string("Mine"), "count": .number(3)], size: "large",
                            x: 120, y: 340.5, style: "tinted", tint: "orange", displays: "all",
-                           placements: ["DISPLAY-1": [10, 20]], layer: "top", clickThrough: true, createdAt: now),
+                           placements: ["DISPLAY-1": [10, 20]], layer: "top", clickThrough: true, docked: "left", createdAt: now),
             WidgetInstance(id: "b", widgetID: "test.gauge", size: "small", createdAt: now)
         ]
         let data = try WidgetLayoutFile.export(original, definitions: [gauge])
@@ -84,7 +84,7 @@ private func widget(_ id: String = "test.gauge", settings: String = "{}", size: 
     }
 
     @Test func positionsAndChoicesOutOfRangeFallBack() throws {
-        let extra = #", "x": 1e300, "y": -40, "displays": "everywhere", "layer": "sky", "clickThrough": true, "placements": { "A": [1, 2], "B": [1], "C": [1e9, 0] }"#
+        let extra = #", "x": 1e300, "y": -40, "displays": "everywhere", "layer": "sky", "clickThrough": true, "docked": "up", "placements": { "A": [1, 2], "B": [1], "C": [1e9, 0] }"#
         let raw = #"{ "widget": "test.gauge", "settings": {}, "size": "medium", "style": "glass", "tint": "teal" \#(extra) }"#
         let plan = try WidgetLayoutFile.plan(importing: layout(raw), definitions: [gauge], makeID: ids())
         let widget = plan.instances[0]
@@ -93,6 +93,7 @@ private func widget(_ id: String = "test.gauge", settings: String = "{}", size: 
         #expect(widget.displays == "one")
         #expect(widget.layer == "desktop" && !widget.clickThrough)   // click-through only on top
         #expect(widget.placements == ["A": [1, 2]])
+        #expect(widget.docked == nil)
     }
 
     @Test func unknownWidgetsAreSkippedAndNamed() throws {

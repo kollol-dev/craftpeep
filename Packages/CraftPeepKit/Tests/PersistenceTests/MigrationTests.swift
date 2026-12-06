@@ -99,5 +99,22 @@ import Testing
         #expect(widget.style == "tinted" && widget.tint == "orange")
         #expect(widget.displays == "all" && widget.placements == ["A": [1, 2]])
         #expect(widget.layer == "desktop" && !widget.clickThrough)
+        #expect(widget.docked == nil)
+    }
+
+    @Test func aVersionFifteenWidgetKeepsItsLayerAndStartsUndocked() async throws {
+        let (directory, file) = try oldDatabase(upTo: "v15-widget-layer") { db in
+            try db.execute(sql: """
+                INSERT INTO widget_instance (id, widget_id, settings, size, x, y, created_at, style, tint, displays, placements, layer, click_through)
+                VALUES ('w1', 'com.craftpeep.news-list', '{"view":"ai"}', 'large', 10, 20, ?, 'glass', 'teal', 'one', '{}', 'top', 1);
+                """, arguments: [retrieved])
+        }
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let widget = try #require(try await GRDBWidgetInstanceRepository(database: AppDatabase(url: file)).allInstances().first)
+        #expect(widget.settings["view"] == .string("ai") && widget.size == "large")
+        #expect(widget.x == 10 && widget.y == 20 && widget.style == "glass")
+        #expect(widget.layer == "top" && widget.clickThrough)
+        #expect(widget.docked == nil)
     }
 }
