@@ -123,13 +123,13 @@ ADR-001 to ADR-011 were **Accepted** by the owner on 10 November 2026. ADR-012 o
 
 ## ADR-015 Page sources, AI-written widget files and widget search (Phase C)
 
-**Status.** Proposed (6 December 2026). Amends invariant 9 and governance rule 1 in DATA_SOURCES.md if accepted.
+**Status.** Accepted (owner, 6 December 2026). Amends invariant 9 and governance rule 1 in DATA_SOURCES.md.
 
 **Decision, in three parts.**
 
 1. **Page sources.** A site with no feed or API can be added as a *page source*: one public page that lists items (a changelog, a blog index, a releases page). Rules, all enforced in code:
    - Feeds first. Before anything else the page is checked for a feed it advertises (`<link rel="alternate">` RSS, Atom or JSON Feed); if there is one, the feed is offered instead and no page source is made.
-   - `robots.txt` is fetched and honoured for CraftPeep's user agent and `*`; a disallowed path is refused, with the reason shown. A missing or unreadable `robots.txt` (other than a 404) refuses too.
+   - `robots.txt` is fetched and honoured for CraftPeep's user agent and `*`, following RFC 9309: a 4xx answer means no rules; a 5xx answer or no answer means everything is disallowed. A disallowed path is refused, with the reason shown. It is kept for at most 24 hours.
    - At most one request per site every 15 minutes, across all page sources on that site, enforced in the ingestion layer's limiter. Backoff on errors as for feeds.
    - https only, no credentials in the address, no private, loopback or link-local hosts, at most 3 redirects and only within the same site. Responses capped at 2 MB and 20 s; at most 100 items kept per fetch.
    - The model never sees the page as instructions and never fetches anything. It is sent a bounded outline of the page (tags, classes, ids and the first characters of text, at most 30 KB, as JSON string values in the user message) and returns schema-validated JSON naming selectors for the item, title, link and optional date and excerpt, from a restricted CSS subset (tag, `.class`, `#id`, `[attr]`, `[attr="v"]`, descendant and child combinators; nothing else). App code parses the page and applies the selectors. AI is used once, when the source is set up, never on refresh.
@@ -143,7 +143,7 @@ ADR-001 to ADR-011 were **Accepted** by the owner on 10 November 2026. ADR-012 o
 
 **Why.** The owner asked for widgets for sites without feeds, built in production grade, and for describing and finding widgets (widget manager, item 1), and chose constrained page sources over general scraping. The constraints keep this to one polite request per site, never rendering or obeying page content, and never running model output.
 
-**Dependency.** HTML parsing needs a real HTML5 parser: Foundation's `XMLDocument` with `documentTidyHTML` was tried and drops HTML5 elements (`main`, `article`, `section`, `header`, `time`, `figure`), losing the structure and dates of modern pages. Proposed: **SwiftSoup** (MIT; release 2.14.5 on 27 November 2026, active, no open issues when checked on 6 December 2026). It would be the third dependency after GRDB and Sparkle, used only inside the `Ingestion` target.
+**Dependency.** HTML parsing needs a real HTML5 parser: Foundation's `XMLDocument` with `documentTidyHTML` was tried and drops HTML5 elements (`main`, `article`, `section`, `header`, `time`, `figure`), losing the structure and dates of modern pages. Chosen: **SwiftSoup** (MIT; release 2.14.5 on 27 November 2026, active, no open issues when checked on 6 December 2026), pinned exactly. It is the third dependency after GRDB and Sparkle, used only inside the `Ingestion` target.
 
 **Consequences.**
 

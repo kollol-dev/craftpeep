@@ -105,7 +105,7 @@ Stories are stored in the app's sandbox container. See [Docs/SECURITY.md](Docs/S
 
 ## Dependencies
 
-Two, both MIT and pinned to exact versions: [GRDB.swift](https://github.com/groue/GRDB.swift) for storage, and [Sparkle](https://github.com/sparkle-project/Sparkle) for updates (in the app only, not in CraftPeepKit).
+Three, all MIT and pinned to exact versions: [GRDB.swift](https://github.com/groue/GRDB.swift) for storage, [SwiftSoup](https://github.com/scinfu/SwiftSoup) for reading web pages added as page sources (ADR-015), and [Sparkle](https://github.com/sparkle-project/Sparkle) for updates (in the app only, not in CraftPeepKit).
 
 ## Acknowledgements
 

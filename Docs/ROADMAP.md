@@ -328,7 +328,7 @@ Not checked by operating the app: the icon in the Dock and Finder, the menu bar 
 - [x] Widget manager, Phase A: edge docking with tabs (schema v16), pop-in, one-click desktops with three starters, Reset Widgets. Geometry, starters and names covered by `DesktopLayoutTests`; v15 upgrade by `MigrationTests`
 - [x] Widget manager follow-ups: Tidy Up glides widgets together, per-widget text size (schema v17), gallery without widgets already placed, remove button on cards. Layout files and text size covered by `DesktopLayoutTests`; v16 upgrade by `MigrationTests`
 - [x] Widget manager, Phase B (ADR-014): any widget also as a menu bar item with an optional glance (schema v18), notch shelf on displays with a notch. Limits, notch geometry, glances and the v17 upgrade covered by tests. Hovering over the notch has not been tried by operating the app
-- [ ] Widget manager, Phase C: AI-written widget files and widget search; page sources for sites without feeds (needs an ADR amending invariant 9)
+- [x] Widget manager, Phase C (ADR-015): page sources for sites without feeds (robots.txt, per-site limit, restricted selectors proposed once by AI, preview), AI-written user widgets under `UserWidgetPolicy` (schema v19), local widget search. Page engine, proposer, writer, policy, search and the v18 upgrade covered by tests. In the app: address refusal, feed offer and the no-AI message tried against real pages; the AI preview and Write New were not run in the app (AI was off and no key was spent)
 - Not planned: widgets on the lock screen. macOS offers third-party apps no supported way to show them there (decided 6 December 2026)
 - [ ] Notifications for high-priority clusters, with a strict default threshold
 - [ ] Global shortcut

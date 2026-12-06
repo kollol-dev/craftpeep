@@ -8,6 +8,9 @@ Significant changes, newest first.
 
 - Any widget can also sit in the menu bar (Show in Menu Bar, in its right-click menu or Settings → Widgets). The item shows the widget's symbol and a short figure, such as App Usage's memory or the News list's unread count; click it to see the whole widget. Up to four.
 - On a Mac with a notch, rest the pointer on the notch or click it to open a shelf with up to three widgets you chose with Show in Notch. It closes when you move away. It can be switched off in Settings → Widgets.
+- Add a Page (Settings → Sources) follows a site that has no feed. CraftPeep looks for a feed first and offers that instead; otherwise, with AI on, it works out once where the page's list of articles is and shows what it found before you add it. It follows the site's robots.txt and reads each site at most once every 15 minutes. Refreshes use no AI.
+- Write New (Settings → Widgets, with AI on) has AI write a new widget from your description. CraftPeep checks the file before showing it: it can only read what CraftPeep has stored and makes no network requests. Your widgets are marked Yours in the gallery and can be changed with words or deleted.
+- Search the widget gallery.
 
 ## 0.5.1 — 6 December 2026
 

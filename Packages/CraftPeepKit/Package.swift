@@ -14,8 +14,11 @@ let package = Package(
         )
     ],
     dependencies: [
-        // The only third-party dependency (ADR-002). Pinned exactly; review before bumping.
-        .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.12.0")
+        // Third-party dependencies are pinned exactly; review before bumping.
+        // SQLite (ADR-002).
+        .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.12.0"),
+        // HTML5 parsing for page sources only, inside Ingestion (ADR-015).
+        .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.14.5")
     ],
     targets: [
         .target(name: "Domain"),
@@ -25,7 +28,7 @@ let package = Package(
         ),
         .target(
             name: "Ingestion",
-            dependencies: ["Domain"],
+            dependencies: ["Domain", .product(name: "SwiftSoup", package: "SwiftSoup")],
             resources: [.process("Resources")]
         ),
         .target(
@@ -43,7 +46,7 @@ let package = Package(
             resources: [.process("Resources")]
         ),
         .target(name: "WidgetRender", dependencies: ["WidgetSpec", "WidgetExpr"]),
-        .target(name: "WidgetBuilder", dependencies: ["AI", "WidgetSpec", "Domain"]),
+        .target(name: "WidgetBuilder", dependencies: ["AI", "WidgetSpec", "Domain", "Ingestion"]),
         .target(name: "DesktopLayout", dependencies: ["Domain", "WidgetSpec"]),
         .testTarget(name: "DesktopLayoutTests", dependencies: ["DesktopLayout", "Domain", "WidgetSpec", "WidgetRuntime"]),
         .testTarget(name: "WidgetExprTests", dependencies: ["WidgetExpr"]),
@@ -61,7 +64,7 @@ let package = Package(
         ),
         .testTarget(
             name: "AITests",
-            dependencies: ["AI", "WidgetBuilder", "WidgetRuntime", "WidgetSpec", "Intelligence", "Persistence", "Domain", .product(name: "GRDB", package: "GRDB.swift")]
+            dependencies: ["AI", "WidgetBuilder", "WidgetRuntime", "WidgetSpec", "Intelligence", "Persistence", "Domain", "Ingestion", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         .testTarget(
             name: "IntelligenceTests",

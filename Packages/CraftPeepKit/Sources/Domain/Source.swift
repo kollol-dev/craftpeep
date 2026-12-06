@@ -8,6 +8,8 @@ public enum SourceKind: String, Sendable, Codable, CaseIterable {
     case huggingFace = "huggingface"
     /// Google's public "Trending now" search feed, filtered to technology.
     case googleTrends = "googletrends"
+    /// A web page read by a stored selector rule (ADR-015), for sites without a feed.
+    case page
 }
 
 /// How much weight a source's claims carry. Set by the bundled catalogue or by the user,

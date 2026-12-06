@@ -145,6 +145,13 @@ final class AppModel {
     private(set) var widgetSuggestion: WidgetSuggestion?
     private(set) var widgetBuilderMessage: String?
     private(set) var isBuildingWidget = false
+    /// A widget file the model wrote, waiting for the user to keep or discard it.
+    private(set) var writtenWidget: WrittenWidgetSuggestion?
+    /// Gallery entries that are the user's own widget files, which can be changed and deleted.
+    private(set) var userWidgetIDs: Set<String> = []
+    private var galleryLoaded = false
+    /// Adding a page source, step by step.
+    private(set) var pageSetup: PageSetupState = .idle
     private let widgetController = DesktopWidgetController()
     private let menuBarWidgets = MenuBarWidgetController()
     private let notchShelf = NotchShelfController()
@@ -221,6 +228,12 @@ final class AppModel {
         let briefings: BriefingService
         let widgetBuilder: WidgetBuilder
         let alerts: any AlertRepository
+        let pageRules: GRDBPageRuleRepository
+        let pageFetcher: PageFetcher
+        let pageSites: PageSite
+        let pageRuleProposer: PageRuleProposer
+        let userWidgets: GRDBUserWidgetRepository
+        let widgetWriter: WidgetWriter
     }
 
     private let services: Services?
@@ -264,6 +277,10 @@ final class AppModel {
             let usage = GRDBAIUsageRepository(database: database)
             let gateway = AIGateway(settings: { AIPreferences.current() }, secrets: secrets, usage: usage)
             let repositories = GRDBRepositoryStore(database: database)
+            let pageRules = GRDBPageRuleRepository(database: database)
+            let pageFetcher = PageFetcher()
+            // One per-site limiter and robots.txt cache for refreshes and for setting up new pages alike.
+            let pageSites = PageSite(fetcher: pageFetcher)
             services = Services(
                 sources: sources,
                 clusters: clusters,
@@ -271,7 +288,10 @@ final class AppModel {
                 ingestion: IngestionService(
                     sources: sources,
                     articles: GRDBArticleRepository(database: database),
-                    http: URLSessionHTTPClient()
+                    http: URLSessionHTTPClient(),
+                    pageRules: pageRules,
+                    pageFetcher: pageFetcher,
+                    pageSites: pageSites
                 ),
                 intelligence: IntelligenceService(clusters: clusters, interests: interests, rules: try RuleSet.bundled()),
                 secrets: secrets,
@@ -283,7 +303,13 @@ final class AppModel {
                 summaries: SummaryService(gateway: gateway, clusters: clusters, summaries: GRDBSummaryRepository(database: database)),
                 briefings: BriefingService(gateway: gateway, briefings: GRDBBriefingRepository(database: database)),
                 widgetBuilder: WidgetBuilder(gateway: gateway),
-                alerts: GRDBAlertRepository(database: database)
+                alerts: GRDBAlertRepository(database: database),
+                pageRules: pageRules,
+                pageFetcher: pageFetcher,
+                pageSites: pageSites,
+                pageRuleProposer: PageRuleProposer(gateway: gateway),
+                userWidgets: GRDBUserWidgetRepository(database: database),
+                widgetWriter: WidgetWriter(gateway: gateway)
             )
         } catch {
             services = nil
@@ -925,7 +951,7 @@ final class AppModel {
     /// Recomputes every desktop widget and makes the windows on screen match what is stored.
     func refreshWidgets() async {
         guard let services else { return }
-        if gallery.isEmpty { gallery = (try? BundledWidgets.all()) ?? [] }
+        await loadGalleryIfNeeded()
         await migrateLegacyWidgetPreference()
 
         var instances = (try? await services.widgetInstances.allInstances()) ?? []
@@ -957,7 +983,7 @@ final class AppModel {
 
     /// Draws each gallery widget once with its default settings, for the previews in Settings.
     func loadGalleryPreviews() async {
-        if gallery.isEmpty { gallery = (try? BundledWidgets.all()) ?? [] }
+        await loadGalleryIfNeeded()
         var previews: [String: DesktopWidgetState] = [:]
         for definition in gallery {
             previews[definition.id] = await resolve(definition, settings: [:], size: .medium).0
@@ -1819,5 +1845,210 @@ final class AppModel {
         guard let services else { return }
         try? await services.interests.remove(keyword: interest.keyword)
         await reload()
+    }
+}
+
+// MARK: - Page sources (ADR-015)
+
+/// Where adding a page source has got to.
+enum PageSetupState: Equatable {
+    case idle
+    case checking
+    /// The page advertises feeds, which are offered instead; no page source is made.
+    case foundFeeds(page: URL, feeds: [URL])
+    case preview(PageSetupPreview)
+    case failed(String)
+}
+
+struct PageSetupPreview: Equatable {
+    let url: URL
+    let name: String
+    let rule: PageRule
+    let sample: [RawItem]
+    let shapeHash: String
+    let bytes: Int
+}
+
+/// What reading a page found, made off the main actor and handed back as plain values.
+private enum PageSetupResult: Sendable {
+    case feeds([URL])
+    case preview(PageRuleProposal, bytes: Int)
+    case failed(String)
+}
+
+extension AppModel {
+    /// Reads the page once (after robots.txt), offers any feed it advertises, and otherwise asks the model
+    /// once how to read its list, then shows what that finds. Nothing is saved here.
+    func checkPage(_ address: String) async {
+        guard let services, pageSetup != .checking else { return }
+        let url: URL
+        do {
+            url = try PageAddress.check(address)
+        } catch {
+            pageSetup = .failed(error.description)
+            return
+        }
+        pageSetup = .checking
+        let aiReady = isAIEnabled
+        let site = services.pageSites, fetcher = services.pageFetcher, proposer = services.pageRuleProposer
+        // Fetching, resolving the host and parsing up to 2 MB of HTML all stay off the main actor.
+        let task = Task.detached { () throws -> PageSetupResult in
+            do {
+                try await site.admit(url, now: Date(), ignoringInterval: true)
+                let response = try await fetcher.fetch(url, accept: "text/html,application/xhtml+xml", maxBytes: PageFetcher.maximumBytes)
+                guard (200..<300).contains(response.status) else { return .failed(IngestionError.httpStatus(response.status).description) }
+                let document = try PageDocument(html: response.text, url: response.url)
+                let feeds = document.feeds()
+                if !feeds.isEmpty { return .feeds(feeds) }
+                guard aiReady else {
+                    return .failed("This page has no feed. Reading it needs AI once, to work out where its list is: switch on AI in the AI tab, then try again.")
+                }
+                return .preview(try await proposer.propose(for: document), bytes: response.data.count)
+            } catch let refusal as PageSite.Refusal {
+                return .failed(refusal.description)
+            } catch let error as IngestionError {
+                return .failed(error.description)
+            } catch let failure as PageRuleProposer.Failure {
+                return .failed(failure.description)
+            }
+        }
+        let result: PageSetupResult
+        do {
+            result = try await task.value
+        } catch {
+            // AI errors (no key, budget reached, provider down) read as they do everywhere else.
+            result = .failed(Self.message(for: error))
+        }
+        switch result {
+        case .feeds(let feeds): pageSetup = .foundFeeds(page: url, feeds: feeds)
+        case .preview(let proposal, let bytes):
+            pageSetup = .preview(PageSetupPreview(url: url, name: proposal.name, rule: proposal.rule, sample: proposal.sample,
+                                                  shapeHash: proposal.shapeHash, bytes: bytes))
+        case .failed(let message): pageSetup = .failed(message)
+        }
+        await refreshAIStatus()
+    }
+
+    /// Saves the previewed page as a source, with its preview as the first stories.
+    func savePageSource(name: String) async {
+        guard let services, case .preview(let preview) = pageSetup else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let host = preview.url.host() ?? preview.url.absoluteString
+        let definition = SourceDefinition(
+            kind: .page, name: String((trimmed.isEmpty ? preview.name : trimmed).prefix(80)), url: preview.url.absoluteString,
+            siteURL: "https://\(host)", tier: .unverified, refreshSeconds: 3600
+        )
+        do {
+            guard let id = try await services.pageRules.addPageSource(definition, rule: preview.rule, shapeHash: preview.shapeHash, at: Date()) else {
+                pageSetup = .failed("That page is already one of your sources.")
+                return
+            }
+            if let source = try await services.sources.allSources().first(where: { $0.id == id }) {
+                _ = try await services.ingestion.store(preview.sample, for: source, bytes: preview.bytes)
+            }
+        } catch {
+            pageSetup = .failed("Could not add the page.")
+            return
+        }
+        pageSetup = .idle
+        _ = try? await services.intelligence.process()
+        await reload()
+    }
+
+    /// Adds a feed the page advertised, through the ordinary feed path.
+    func addDiscoveredFeed(_ feed: URL, name: String) async -> String? {
+        let message = await addFeed(name: name, url: feed.absoluteString)
+        if message == nil { pageSetup = .idle }
+        return message
+    }
+
+    func cancelPageSetup() {
+        pageSetup = .idle
+    }
+}
+
+// MARK: - User widgets (ADR-015)
+
+/// A widget file the model wrote, with a preview drawn from real data.
+struct WrittenWidgetSuggestion: Equatable {
+    let written: WrittenWidget
+    let preview: DesktopWidgetState
+    /// True when this changes an existing user widget rather than adding a new one.
+    let isEdit: Bool
+}
+
+extension AppModel {
+    /// The bundled widgets, then the user's own files that still pass the spec and the user widget policy.
+    /// A file that no longer passes is left in the store and skipped, never deleted.
+    func loadGalleryIfNeeded(force: Bool = false) async {
+        guard force || !galleryLoaded else { return }
+        let bundled = (try? BundledWidgets.all()) ?? []
+        var own: [WidgetDefinition] = []
+        if let services {
+            for widget in (try? await services.userWidgets.allUserWidgets()) ?? [] {
+                if let definition = try? UserWidgetPolicy.decode(Data(widget.definition.utf8)), definition.id == widget.id {
+                    own.append(definition)
+                }
+            }
+        }
+        gallery = bundled + own
+        userWidgetIDs = Set(own.map(\.id))
+        galleryLoaded = true
+    }
+
+    /// Asks the model to write a new widget file, or to change one of the user's own. Nothing is saved
+    /// until `keepWrittenWidget`.
+    func writeWidget(for request: String, editing definitionID: String? = nil) async {
+        guard let services, !isBuildingWidget else { return }
+        isBuildingWidget = true
+        widgetBuilderMessage = nil
+        widgetSuggestion = nil
+        writtenWidget = nil
+        defer { isBuildingWidget = false }
+        await loadGalleryIfNeeded()
+        let current = definitionID.flatMap { id in userWidgetIDs.contains(id) ? gallery.first { $0.id == id } : nil }
+        let examples = ["com.craftpeep.news-list", "com.craftpeep.repository-list", "com.craftpeep.developing-topics"]
+            .compactMap { id in gallery.first { $0.id == id } }
+        do {
+            let written = try await services.widgetWriter.write(request: request, examples: examples, current: current)
+            let size: WidgetSize = (written.definition.sizes ?? [.medium]).contains(.medium) ? .medium : written.definition.sizes?.first ?? .medium
+            let preview = await resolve(written.definition, settings: [:], size: size).0
+            writtenWidget = WrittenWidgetSuggestion(written: written, preview: preview, isEdit: current != nil)
+        } catch {
+            widgetBuilderMessage = Self.message(for: error)
+        }
+        await refreshAIStatus()
+    }
+
+    /// Saves the written file as a user widget; a new one is also put on the desktop.
+    func keepWrittenWidget() async {
+        guard let services, let suggestion = writtenWidget else { return }
+        writtenWidget = nil
+        let now = Date()
+        let id = suggestion.written.definition.id
+        let existing = try? await services.userWidgets.allUserWidgets().first { $0.id == id }
+        try? await services.userWidgets.save(UserWidget(id: id, definition: suggestion.written.file,
+                                                        createdAt: existing?.createdAt ?? now, updatedAt: now))
+        await loadGalleryIfNeeded(force: true)
+        if !suggestion.isEdit, let definition = gallery.first(where: { $0.id == id }) {
+            await addWidget(definition)
+        } else {
+            await refreshWidgets()
+        }
+        await loadGalleryPreviews()
+    }
+
+    func discardWrittenWidget() {
+        writtenWidget = nil
+        widgetBuilderMessage = nil
+    }
+
+    /// Deletes one of the user's own widget files and every copy of it on the desktop.
+    func deleteUserWidget(_ id: String) async {
+        guard let services, userWidgetIDs.contains(id) else { return }
+        try? await services.userWidgets.delete(userWidgetID: id)
+        await loadGalleryIfNeeded(force: true)
+        await refreshWidgets()
+        await loadGalleryPreviews()
     }
 }

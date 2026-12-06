@@ -23,6 +23,9 @@ public actor IngestionService {
     private let adapters: [SourceKind: any SourceAdapter]
     private let now: @Sendable () -> Date
     private let maxConcurrent: Int
+    private let pageRules: (any PageRuleRepository)?
+    private let pageFetcher: any PageFetching
+    private let pageSites: PageSite
     private var running: Task<RefreshReport, Error>?
 
     public init(
@@ -31,8 +34,14 @@ public actor IngestionService {
         http: any HTTPClient,
         adapters: [SourceKind: any SourceAdapter] = [.rss: RSSAdapter(), .hackerNews: HackerNewsAdapter(), .huggingFace: HuggingFaceModelsAdapter(), .googleTrends: GoogleTrendsAdapter()],
         maxConcurrent: Int = 6,
+        pageRules: (any PageRuleRepository)? = nil,
+        pageFetcher: any PageFetching = PageFetcher(),
+        pageSites: PageSite? = nil,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.pageRules = pageRules
+        self.pageFetcher = pageFetcher
+        self.pageSites = pageSites ?? PageSite(fetcher: pageFetcher)
         self.sources = sources
         self.articles = articles
         self.http = http
@@ -90,6 +99,20 @@ public actor IngestionService {
         return RefreshReport(startedAt: startedAt, outcomes: outcomes.sorted { $0.sourceID < $1.sourceID })
     }
 
+    /// Stores items already read from a page source (the preview at setup) as that source's first fetch,
+    /// so adding a page costs no second request.
+    public func store(_ raw: [RawItem], for source: Source, bytes: Int) async throws -> FetchOutcome {
+        let started = now()
+        let cleaned = Normaliser.normalise(raw, source: source, now: started, maxAge: Self.maxArticleAge)
+        var outcome = FetchOutcome(sourceID: source.id, at: started, status: .fetched)
+        outcome.itemsNew = try await articles.upsert(cleaned)
+        outcome.itemsSeen = cleaned.count
+        outcome.httpStatus = 200
+        outcome.bytes = bytes
+        try await sources.record(outcome)
+        return outcome
+    }
+
     private nonisolated func refresh(_ source: Source) async -> FetchOutcome {
         let started = now()
         let clock = ContinuousClock()
@@ -97,6 +120,10 @@ public actor IngestionService {
         var outcome = FetchOutcome(sourceID: source.id, at: started, status: .notModified)
 
         do {
+            if source.kind == .page {
+                try await refreshPage(source, started: started, outcome: &outcome)
+                return finish(outcome, since: begin, clock: clock)
+            }
             guard let adapter = adapters[source.kind] else { throw IngestionError.noAdapter(source.kind) }
             guard let url = URL(string: source.url) else { throw IngestionError.invalidURL(source.url) }
 
@@ -124,15 +151,60 @@ public actor IngestionService {
         } catch let error as IngestionError {
             outcome.status = .failed(message: error.description)
             if case .httpStatus(let code) = error { outcome.httpStatus = code }
+        } catch let refusal as PageSite.Refusal {
+            outcome.status = .failed(message: refusal.description)
         } catch is CancellationError {
             outcome.status = .failed(message: "Cancelled")
         } catch {
             outcome.status = .failed(message: "Could not store articles")
         }
 
+        return finish(outcome, since: begin, clock: clock)
+    }
+
+    private nonisolated func finish(_ outcome: FetchOutcome, since begin: ContinuousClock.Instant, clock: ContinuousClock) -> FetchOutcome {
+        var outcome = outcome
         let elapsed = clock.now - begin
         outcome.durationMillis = Int(elapsed.components.seconds * 1000)
             + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
         return outcome
+    }
+
+    /// A page source: robots.txt and the per-site interval first, then the page, read by its stored rule.
+    /// No model is involved.
+    private nonisolated func refreshPage(_ source: Source, started: Date, outcome: inout FetchOutcome) async throws {
+        guard let pageRules, let stored = try await pageRules.rule(sourceID: source.id) else {
+            throw IngestionError.malformed("This page has no reading rule. Set it up again in Settings.")
+        }
+        guard let url = URL(string: source.url), url.scheme?.lowercased() == "https" else {
+            throw IngestionError.insecureURL(source.url)
+        }
+        try await pageSites.admit(url, now: started)
+        let response = try await pageFetcher.fetch(url, accept: "text/html,application/xhtml+xml", maxBytes: PageFetcher.maximumBytes)
+        guard (200..<300).contains(response.status) else { throw IngestionError.httpStatus(response.status) }
+        let rule: PageRule
+        let document: PageDocument
+        do {
+            rule = try stored.rule.validated()
+        } catch {
+            throw IngestionError.malformed(error.description)
+        }
+        do {
+            document = try PageDocument(html: response.text, url: response.url)
+        } catch {
+            throw IngestionError.malformed("The page could not be read as HTML.")
+        }
+        let raw = document.items(using: rule)
+        guard !raw.isEmpty else {
+            throw IngestionError.malformed(document.shapeHash() == stored.shapeHash
+                ? "The page had no items matching its rule."
+                : "The page's layout has changed, so its rule found nothing. Set it up again in Settings.")
+        }
+        let cleaned = Normaliser.normalise(raw, source: source, now: started, maxAge: Self.maxArticleAge)
+        outcome.itemsNew = try await articles.upsert(cleaned)
+        outcome.status = .fetched
+        outcome.httpStatus = response.status
+        outcome.itemsSeen = cleaned.count
+        outcome.bytes = response.data.count
     }
 }

@@ -93,7 +93,8 @@ The brief lists seven modules. Assessed honestly:
 | Later | MCP server (read-only access to the store) | Cheap and attractive, but not before the store is stable. |
 | Not planned | Reddit ingestion via API | Terms restrict commercial use; see DATA_SOURCES.md. |
 | v0.6 | Widgets in the menu bar and a notch shelf | Owner's widget manager request (ADR-014). |
-| Not planned | Lock screen, system gauges, moods, running commands, web-page widgets | Off-mission, and incompatible with the sandbox. Web pages as a source wait for the Phase C decision record. |
+| v0.6 | Page sources for sites without feeds, AI-written widgets, widget search | Owner's widget manager request (ADR-015). |
+| Not planned | Lock screen, system gauges, moods, running commands, widgets that embed web pages | Off-mission, and incompatible with the sandbox. Reading a page's list as a source is allowed under ADR-015; showing web pages is not. |
 | Not planned | Full-article scraping and storage | Copyright and fragility. |
 | Not planned | Using a Claude or ChatGPT subscription through a CLI | Requires spawning external binaries; breaks the sandbox. |
 

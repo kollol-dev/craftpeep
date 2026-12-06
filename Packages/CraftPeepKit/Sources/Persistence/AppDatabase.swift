@@ -297,6 +297,24 @@ public final class AppDatabase: Sendable {
             try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN in_menu_bar INTEGER NOT NULL DEFAULT 0")
             try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN in_notch INTEGER NOT NULL DEFAULT 0")
         }
+        migrator.registerMigration("v19-page-rules-user-widgets") { db in
+            // How a page source is read (ADR-015), and widget files the user made. Both are new tables, so
+            // an older CraftPeep opening this database simply never looks at them.
+            try db.execute(sql: """
+                CREATE TABLE page_rule (
+                  source_id  INTEGER PRIMARY KEY REFERENCES source(id) ON DELETE CASCADE,
+                  rule       TEXT NOT NULL,
+                  shape_hash TEXT NOT NULL,
+                  created_at INTEGER NOT NULL
+                );
+                CREATE TABLE user_widget (
+                  id         TEXT PRIMARY KEY,
+                  definition TEXT NOT NULL,
+                  created_at INTEGER NOT NULL,
+                  updated_at INTEGER NOT NULL
+                );
+                """)
+        }
         return migrator
     }
 }

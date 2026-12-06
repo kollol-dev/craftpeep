@@ -144,6 +144,7 @@ private struct SourcesSettings: View {
     @State private var isAdding = false
     @State private var importing = false
     @State private var exporting = false
+    @State private var addingPage = false
     @State private var show = SourceListFilter.all
     @State private var newFolderFor: Source?
     @State private var newFolderName = ""
@@ -279,6 +280,8 @@ private struct SourcesSettings: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
+                    Button("Add a Page…") { addingPage = true }
+                        .help("Follow a site that has no feed by reading one of its pages")
                     Button("Import OPML…") { importing = true }
                         .help("Add the feeds listed in a subscription file exported from another reader")
                     Button("Export OPML…") { exporting = true }
@@ -288,6 +291,7 @@ private struct SourcesSettings: View {
             .padding(12)
         }
         .task { await model.loadSourceActivity() }
+        .sheet(isPresented: $addingPage) { AddPageSheet(model: model) }
         .alert("New Folder", isPresented: Binding(get: { newFolderFor != nil }, set: { if !$0 { newFolderFor = nil } })) {
             TextField("Folder name", text: $newFolderName)
             Button("Create") {

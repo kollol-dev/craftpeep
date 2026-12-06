@@ -142,9 +142,20 @@ Observed 21 November 2026 with a user's imported OPML: Reddit's per-subreddit RS
 - Whether per-subreddit RSS feeds fall under the same terms was not established.
 - **Recommendation:** leave Reddit out. If wanted later for personal use, let the user register their own Reddit app and enter their own credentials, and keep it off by default. HN already supplies the community-interest signal.
 
+## Page sources (ADR-015, from 0.6.0)
+
+A page source is one public page the user adds that lists items, for a site with no feed or API. No page source ships in the catalogue; each is added by the user, for their own use, and the setup screen says the site's terms are the user's responsibility. Enforced in code:
+
+- A feed the page advertises (`<link rel="alternate">` RSS, Atom or JSON Feed) is offered instead, and no page source is made.
+- `robots.txt` per RFC 9309, for the user agent `CraftPeep` and `*`: a 4xx answer means no rules, a 5xx or no answer means everything is disallowed, cached for at most 24 hours.
+- One page request per site every 15 minutes across all its page sources; failures back off as for feeds.
+- https only, no credentials in the address, no private, loopback or link-local hosts (checked on the resolved addresses too), at most 3 redirects within the same site, 2 MB and 20 seconds per response, 100 items per fetch.
+- The page is parsed by app code with selectors from a restricted CSS subset, proposed once by the AI at setup from a bounded outline and checked against that subset. Nothing on the page is rendered, followed or obeyed.
+- Items keep the page as source, their own link, and the date found on the page, or no date when there is none (the retrieved time is always kept).
+
 ## Governance rules
 
-1. Official API or feed first. No scraping as a dependency.
+1. Official API or feed first. Page sources only for sites without one, under the rules above (ADR-015). No scraping of sites that have a feed.
 2. No shared API keys shipped in the app.
 3. Per-source rate limiter and backoff in the ingestion layer, not in each adapter.
 4. Every stored record keeps source ID, original URL and retrieval time.

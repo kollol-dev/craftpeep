@@ -12,6 +12,8 @@ struct WidgetSettingsView: View {
     @State private var previewing: String?
     @State private var request = ""
     @State private var editing: String?
+    @State private var search = ""
+    @State private var deleting: WidgetDefinition?
 
     var body: some View {
         Form {
@@ -22,6 +24,12 @@ struct WidgetSettingsView: View {
                             .onSubmit(build)
                         Button(model.isBuildingWidget ? "Thinking…" : (editing == nil ? "Suggest" : "Suggest Change"), action: build)
                             .disabled(model.isBuildingWidget || request.trimmingCharacters(in: .whitespaces).isEmpty)
+                            .help(editingUserWidget ? "Rewrite your widget to match what you describe" : "Choose a widget from the gallery and its settings")
+                        if editing == nil {
+                            Button("Write New", action: write)
+                                .disabled(model.isBuildingWidget || request.trimmingCharacters(in: .whitespaces).isEmpty)
+                                .help("Have AI write a new widget from your description")
+                        }
                         if editing != nil {
                             Button("Cancel") {
                                 editing = nil
@@ -45,7 +53,13 @@ struct WidgetSettingsView: View {
                             request = ""
                         }
                     }
-                    Text("Your words and the list of available widgets are sent to your AI provider. It can only choose among the widgets in the gallery and their settings; it cannot write a widget or run anything. Nothing is added until you say so.")
+                    if let written = model.writtenWidget {
+                        WrittenWidgetView(suggestion: written, model: model) {
+                            editing = nil
+                            request = ""
+                        }
+                    }
+                    Text("Your words and the gallery's widgets are sent to your AI provider. Suggest chooses a widget and its settings. Write New has it write a new widget file, which CraftPeep checks before showing: it can only read stories, repositories and topics already stored, makes no network requests and runs nothing. Nothing is added until you say so.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
@@ -81,15 +95,29 @@ struct WidgetSettingsView: View {
             }
 
             Section("Gallery") {
-                let available = availableWidgets
+                TextField("Search widgets", text: $search)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Search the gallery")
+                let available = WidgetSearch.rank(search, in: availableWidgets)
                 if available.isEmpty {
-                    Text("Every widget is on your desktop. Widgets with settings can be added again from their row above.")
+                    Text(search.trimmingCharacters(in: .whitespaces).isEmpty
+                         ? "Every widget is on your desktop. Widgets with settings can be added again from their row above."
+                         : "No widget matches \u{201C}\(search)\u{201D}. Describe it above and choose Write New to make one.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(available, id: \.id) { definition in
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(definition.name)
+                            HStack(spacing: 6) {
+                                Text(definition.name)
+                                if model.userWidgetIDs.contains(definition.id) {
+                                    Text("Yours")
+                                        .font(.caption2.weight(.medium))
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(.quaternary, in: Capsule())
+                                }
+                            }
                             if let description = definition.description {
                                 Text(description)
                                     .font(.caption)
@@ -111,6 +139,12 @@ struct WidgetSettingsView: View {
                                 .padding(12)
                             }
                         Button("Add to Desktop") { Task { await model.addWidget(definition) } }
+                        if model.userWidgetIDs.contains(definition.id) {
+                            Button(role: .destructive) { deleting = definition } label: { Image(systemName: "trash") }
+                                .buttonStyle(.borderless)
+                                .help("Delete this widget you made")
+                                .accessibilityLabel("Delete \(definition.name)")
+                        }
                     }
                 }
             }
@@ -123,6 +157,22 @@ struct WidgetSettingsView: View {
         }
         .formStyle(.grouped)
         .task { await model.loadGalleryPreviews() }
+        .confirmationDialog("Delete \(deleting?.name ?? "this widget")?", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
+        )) {
+            Button("Delete Widget", role: .destructive) {
+                if let id = deleting?.id { Task { await model.deleteUserWidget(id) } }
+                deleting = nil
+            }
+        } message: {
+            Text("The widget file and every copy of it on your desktop are removed. This cannot be undone.")
+        }
+    }
+
+    /// True when the widget being changed is one the user made, which is rewritten rather than re-chosen.
+    private var editingUserWidget: Bool {
+        guard let editing, let item = model.widgets.first(where: { $0.id == editing }) else { return false }
+        return model.userWidgetIDs.contains(item.definition.id)
     }
 
     /// The gallery without widgets already on the desktop; those are managed from their row instead.
@@ -134,7 +184,54 @@ struct WidgetSettingsView: View {
     private func build() {
         let words = request
         guard !words.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        Task { await model.suggestWidget(for: words, editing: editing) }
+        if editingUserWidget, let editing, let item = model.widgets.first(where: { $0.id == editing }) {
+            Task { await model.writeWidget(for: words, editing: item.definition.id) }
+        } else {
+            Task { await model.suggestWidget(for: words, editing: editing) }
+        }
+    }
+
+    private func write() {
+        let words = request
+        guard !words.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        Task { await model.writeWidget(for: words) }
+    }
+}
+
+/// A widget file the model wrote: what it is, what it could not do, a live preview, and the decision.
+private struct WrittenWidgetView: View {
+    let suggestion: WrittenWidgetSuggestion
+    let model: AppModel
+    let onDone: () -> Void
+
+    var body: some View {
+        let definition = suggestion.written.definition
+        let size: WidgetSize = (definition.sizes ?? [.medium]).contains(.medium) ? .medium : definition.sizes?.first ?? .medium
+        VStack(alignment: .leading, spacing: 8) {
+            Label(suggestion.isEdit ? "\(definition.name), rewritten" : "New widget: \(definition.name)", systemImage: "wand.and.stars")
+                .font(.headline)
+            Text(suggestion.written.explanation)
+            if let unmet = suggestion.written.unmet {
+                Label(unmet, systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+            DesktopWidgetContent(
+                state: suggestion.preview, name: definition.name,
+                header: WidgetHeader(title: definition.name, symbol: definition.symbol ?? "square.grid.2x2.fill"),
+                perform: { _ in }
+            )
+                .frame(width: size.contentSize.width, height: min(size.contentSize.height, 400))
+                .accessibilityLabel("Preview of the new widget")
+            HStack {
+                Button(suggestion.isEdit ? "Keep Changes" : "Keep and Add to Desktop") {
+                    Task { await model.keepWrittenWidget() }
+                    onDone()
+                }
+                .buttonStyle(.borderedProminent)
+                Button("Discard") { model.discardWrittenWidget() }
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 

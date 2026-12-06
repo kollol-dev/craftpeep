@@ -147,4 +147,21 @@ import Testing
         #expect(widget.textSize == "large")
         #expect(!widget.inMenuBar && !widget.inNotch)
     }
+
+    @Test func aVersionEighteenDatabaseGainsEmptyPageRuleAndUserWidgetTables() async throws {
+        let (directory, file) = try oldDatabase(upTo: "v18-widget-menu-bar-notch") { db in
+            try db.execute(sql: """
+                INSERT INTO source (id, kind, name, url, tier, refresh_secs) VALUES (1, 'rss', 'Example', 'https://example.com/feed', 'reporting', 1800);
+                INSERT INTO widget_instance (id, widget_id, settings, size, x, y, created_at, style, tint, displays, placements, layer, click_through, docked, text_size, in_menu_bar, in_notch)
+                VALUES ('w1', 'com.craftpeep.app-usage', '{}', 'medium', 1, 2, ?, 'automatic', 'green', 'one', '{}', 'top', 0, NULL, 'default', 1, 0);
+                """, arguments: [retrieved])
+        }
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let database = try AppDatabase(url: file)
+        #expect(try await GRDBSourceRepository(database: database).allSources().map(\.name) == ["Example"])
+        #expect(try await GRDBWidgetInstanceRepository(database: database).allInstances().first?.inMenuBar == true)
+        #expect(try await GRDBPageRuleRepository(database: database).rule(sourceID: 1) == nil)
+        #expect(try await GRDBUserWidgetRepository(database: database).allUserWidgets().isEmpty)
+    }
 }

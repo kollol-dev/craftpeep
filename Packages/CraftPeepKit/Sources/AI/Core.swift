@@ -73,6 +73,8 @@ public enum AIFeature: String, Sendable {
     case briefing
     case connectionTest = "connection_test"
     case widgetBuilder = "widget_builder"
+    case pageRule = "page_rule"
+    case widgetWriter = "widget_writer"
 }
 
 public enum ProviderKind: String, Sendable, Codable, CaseIterable {
