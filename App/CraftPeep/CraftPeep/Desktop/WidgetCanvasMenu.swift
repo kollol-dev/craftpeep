@@ -26,6 +26,16 @@ struct WidgetCanvasMenu: View {
         Button("Import Widget Layout…") { WidgetLayoutPanels.importLayout(model: model) }
         Button("Restore Previous Widgets…") { WidgetLayoutPanels.restorePrevious(model: model) }
             .disabled(!model.hasPreviousWidgetLayout)
+        // A docked widget's tab can be hidden behind windows; this always brings it back.
+        let docked = model.widgets.filter { $0.dockedSide != nil }
+        if !docked.isEmpty {
+            Divider()
+            Menu("Docked Widgets") {
+                ForEach(docked) { item in
+                    Button("Show \(item.definition.name)") { Task { await model.undockWidget(item.id) } }
+                }
+            }
+        }
         // A widget that lets clicks through cannot be right-clicked, so this is where it is turned off.
         let through = model.widgets.filter(\.clicksThrough)
         if !through.isEmpty {

@@ -1087,6 +1087,26 @@ final class AppModel {
         }.value
     }
 
+    /// Called when a widget has been flicked off an edge: remembered as docked, with where it comes back to.
+    func widgetDocked(_ id: String, side: DockSide, home: CGPoint) async {
+        await updateWidget(id, refresh: false) { instance in
+            instance.docked = side.rawValue
+            instance.x = Double(home.x)
+            instance.y = Double(home.y)
+        }
+        widgetController.sync(model: self, items: widgets)
+    }
+
+    func dockWidget(_ id: String, side: DockSide) async {
+        await widgetController.dock(id, side: side)
+    }
+
+    /// Brings a docked widget back from the edge to where it was.
+    func undockWidget(_ id: String) async {
+        await updateWidget(id, refresh: false) { $0.docked = nil }
+        widgetController.sync(model: self, items: widgets)
+    }
+
     /// Lays the widgets on each display out in a grid from its top-right corner.
     func arrangeWidgets() async {
         widgetController.hidden = false
