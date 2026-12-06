@@ -183,15 +183,15 @@ private struct SourcesSettings: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(12)
+            .padding(Spacing.l)
             List { ForEach(groups, id: \.title) { group in Section(group.title) { ForEach(group.sources) { source in
                 HStack(alignment: .firstTextBaseline) {
                     Toggle(isOn: Binding(
                         get: { source.enabled },
                         set: { enabled in Task { await model.setEnabled(enabled, source: source) } }
                     )) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 4) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
+                            HStack(spacing: Spacing.xs) {
                                 Text(source.name)
                                 if source.allowsInsecureHTTP {
                                     Image(systemName: "lock.open")
@@ -265,7 +265,7 @@ private struct SourcesSettings: View {
                 }
             } } } }  // source rows, group sections, groups, List
             Divider()
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Spacing.s) {
                 HStack {
                     TextField("Name (optional)", text: $newName)
                         .frame(width: 160)
@@ -288,7 +288,7 @@ private struct SourcesSettings: View {
                         .help("Save your feeds as a subscription file other readers can import")
                 }
             }
-            .padding(12)
+            .padding(Spacing.l)
         }
         .task { await model.loadSourceActivity() }
         .sheet(isPresented: $addingPage) { AddPageSheet(model: model) }
@@ -395,7 +395,7 @@ private struct InterestsSettings: View {
                 }
             }
             Divider()
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Spacing.s) {
                 HStack {
                     TextField("Swift, Anthropic, kubernetes…", text: $keyword)
                         .onSubmit(add)
@@ -413,7 +413,7 @@ private struct InterestsSettings: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .padding(12)
+            .padding(Spacing.l)
         }
     }
 

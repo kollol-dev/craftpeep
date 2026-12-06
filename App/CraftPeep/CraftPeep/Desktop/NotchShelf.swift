@@ -147,15 +147,15 @@ final class NotchShelfController {
         if Self.reduceMotion {
             panel.alphaValue = 0
             panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.18; panel.animator().alphaValue = 1 }
+            NSAnimationContext.runAnimationGroup { $0.duration = Motion.fade; panel.animator().alphaValue = 1 }
         } else {
             // Grows down and out of the notch.
             panel.setFrame(notch, display: false)
             panel.alphaValue = 0.6
             panel.orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.3
-                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
+                context.duration = Motion.shelf
+                context.timingFunction = Motion.settleCurve
                 panel.animator().setFrame(frame, display: true)
                 panel.animator().alphaValue = 1
             }
@@ -201,7 +201,7 @@ final class NotchShelfController {
         guard animated else { panel.orderOut(nil); return }
         let notch = displays.first { $0.screen.frame.intersects(panel.frame) }?.notch
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.18
+            context.duration = Motion.fade
             panel.animator().alphaValue = 0
             if let notch, !Self.reduceMotion { panel.animator().setFrame(notch, display: true) }
         } completionHandler: {
@@ -221,7 +221,7 @@ final class NotchShelfController {
         return panel
     }
 
-    private static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private static var reduceMotion: Bool { Motion.reduced }
 }
 
 /// Reports the pointer coming, going and clicking.
@@ -260,7 +260,7 @@ private struct NotchShelfView: View {
         .padding([.horizontal, .bottom], NotchShelf.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(
-            UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous)
+            UnevenRoundedRectangle(bottomLeadingRadius: Radius.shelf, bottomTrailingRadius: Radius.shelf, style: .continuous)
                 .fill(.black)
         )
         .environment(\.colorScheme, .dark)

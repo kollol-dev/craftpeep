@@ -17,7 +17,7 @@ struct StoryDetailView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .aspectRatio(16 / 9, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.picture, style: .continuous))
                     .accessibilityHidden(true)
                 }
                 header
@@ -58,7 +58,7 @@ struct StoryDetailView: View {
             }
             .padding(Spacing.block)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: Radius.control))
         } else if model.isAIEnabled {
             HStack(spacing: Spacing.row) {
                 Button {
@@ -81,11 +81,7 @@ struct StoryDetailView: View {
             HStack(spacing: Spacing.row) {
                 if let kind = story.kind { KindBadge(kind: kind) }
                 ForEach(story.entities, id: \.self) { entity in
-                    Text(entity)
-                        .font(.caption)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .overlay(Capsule().strokeBorder(.quaternary))
+                    Badge(entity, style: .outline)
                 }
             }
             Text(story.headline)
@@ -124,14 +120,14 @@ struct StoryDetailView: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Spacing.block, verticalSpacing: Spacing.row) {
             GridRow {
                 Text("Support").foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(story.verification.label)
                     Text(story.verification.explanation).font(.caption).foregroundStyle(.secondary)
                 }
             }
             GridRow {
                 Text("Kind").foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(story.kind?.label ?? "Not classified")
                     Text(kindBasis).font(.caption).foregroundStyle(.secondary)
                 }
@@ -176,7 +172,7 @@ struct StoryDetailView: View {
                 Button {
                     AppModel.openWebLink(member.url)
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text(member.title)
                             .multilineTextAlignment(.leading)
                         Text(memberLine(member))

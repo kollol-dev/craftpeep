@@ -12,7 +12,7 @@ struct AddPageSheet: View {
     @State private var feedMessage: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Spacing.l) {
             Text("Add a Page")
                 .font(.title2.weight(.semibold))
             Text("For a site with no feed: a public page that lists posts, releases or news. CraftPeep looks for a feed first, follows the site's robots.txt, and reads the page at most once every 15 minutes.")
@@ -50,7 +50,7 @@ struct AddPageSheet: View {
                 }
             }
         }
-        .padding(20)
+        .padding(Spacing.xxl)
         .frame(width: 560, height: 520)
         .onDisappear { if model.pageSetup != .checking { model.cancelPageSetup() } }
     }
@@ -60,7 +60,7 @@ struct AddPageSheet: View {
         case .idle:
             EmptyView()
         case .checking:
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.m) {
                 ProgressView().controlSize(.small)
                 Text("Reading the page and working out where its list is…")
                     .foregroundStyle(.secondary)
@@ -70,7 +70,7 @@ struct AddPageSheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .foundFeeds(_, let feeds):
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Spacing.m) {
                 Label("This page has a feed. Feeds are more reliable than reading the page, so CraftPeep uses the feed instead.", systemImage: "dot.radiowaves.up.forward")
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(feeds, id: \.self) { feed in
@@ -95,7 +95,7 @@ struct AddPageSheet: View {
                 }
             }
         case .preview(let preview):
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Spacing.m) {
                 HStack {
                     Text("Name")
                     TextField(preview.name, text: $name)
@@ -104,10 +104,10 @@ struct AddPageSheet: View {
                 Text("Found \(preview.sample.count) item\(preview.sample.count == 1 ? "" : "s"). Check these are the page's articles before adding it:")
                     .font(.callout)
                 List(Array(preview.sample.prefix(20).enumerated()), id: \.offset) { _, item in
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text(item.title)
                             .lineLimit(2)
-                        HStack(spacing: 6) {
+                        HStack(spacing: Spacing.s) {
                             Text(item.url)
                                 .lineLimit(1)
                                 .truncationMode(.middle)

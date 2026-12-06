@@ -68,7 +68,7 @@ struct StoryCardsView: View {
                 guard let id else { return }
                 // Only follow keyboard moves; a click selects something already in view.
                 guard !selectedByClick else { selectedByClick = false; return }
-                withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id, anchor: nil) }
+                withAnimation(Motion.animation()) { proxy.scrollTo(id, anchor: nil) }
             }
             .onAppear { focused = true }
         }
@@ -87,8 +87,8 @@ private struct SourceLine: View {
     let story: ClusterSummary
 
     var body: some View {
-        HStack(spacing: 6) {
-            SourceTile(name: story.sourceNames.first ?? "?", cornerRadius: 4)
+        HStack(spacing: Spacing.s) {
+            SourceTile(name: story.sourceNames.first ?? "?", cornerRadius: Radius.tile)
                 .frame(width: 16, height: 16)
             Text(sources)
                 .lineLimit(1)
@@ -127,7 +127,7 @@ private struct CardPicture: View {
                         Color.source(source).opacity(0.16)
                         FeedPicture(address: address, points: 120) { cover }
                             .frame(width: 120, height: 80)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
                     }
                 } else if story.imageURL == nil {
                     cover
@@ -143,7 +143,7 @@ private struct StoryFooter: View {
     let story: ClusterSummary
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.m) {
             if let kind = story.kind {
                 Label(kind.label, systemImage: kind.symbol)
             }
@@ -180,7 +180,7 @@ struct StoryCard: View {
         VStack(alignment: .leading, spacing: 0) {
             CardPicture(story: story, width: 380)
                 .overlay(alignment: .topTrailing) { actions }
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Spacing.s) {
                 SourceLine(story: story)
                 Text(story.headline)
                     .font(.system(.body, weight: story.isRead ? .regular : .semibold))
@@ -190,7 +190,7 @@ struct StoryCard: View {
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
                 HStack {
                     StoryFooter(story: story)
-                    Spacer(minLength: 4)
+                    Spacer(minLength: Spacing.xs)
                     if story.isSaved { Image(systemName: "bookmark.fill").foregroundStyle(.secondary).accessibilityLabel("Saved for later") }
                     if story.isFavourite { Image(systemName: "star.fill").foregroundStyle(.secondary).accessibilityLabel("Favourite") }
                     if !story.isRead {
@@ -200,14 +200,7 @@ struct StoryCard: View {
             }
             .padding(10)
         }
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(hovering ? 0.18 : 0.08),
-                              lineWidth: isSelected ? 2 : 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .cardSurface(isSelected: isSelected, isHovering: hovering)
         .onHover { hovering = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(story.isRead ? "" : "Unread, ")\(story.headline), from \(story.sourceNames.joined(separator: ", ")), \(story.lastSeenAt.relative)")
@@ -217,7 +210,7 @@ struct StoryCard: View {
     @ViewBuilder
     private var actions: some View {
         if hovering {
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.xs) {
                 CardButton(symbol: story.isSaved ? "bookmark.fill" : "bookmark",
                            help: story.isSaved ? "Remove from Read Later (S)" : "Read Later (S)", action: onSave)
                 if !story.isRead {
@@ -225,7 +218,7 @@ struct StoryCard: View {
                 }
                 CardButton(symbol: "arrow.up.right", help: "Open Original (O)") { AppModel.openWebLink(story.url) }
             }
-            .padding(6)
+            .padding(Spacing.s)
             .transition(.opacity)
         }
     }
@@ -237,15 +230,7 @@ private struct CardButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .frame(width: 24, height: 24)
-                .background(.regularMaterial, in: Circle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(help)
+        IconButton(symbol: symbol, help: help, action: action)
     }
 }
 
@@ -266,13 +251,13 @@ private struct HeroCard: View {
                     HStack(alignment: .top, spacing: Spacing.block) {
                         CardPicture(story: story, width: 520)
                             .frame(width: 420)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.picture, style: .continuous))
                         text
                     }
                     .frame(minWidth: 700)
                     VStack(alignment: .leading, spacing: Spacing.row) {
                         CardPicture(story: story, width: 520)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.picture, style: .continuous))
                         text
                     }
                 }
@@ -280,14 +265,8 @@ private struct HeroCard: View {
                 text
             }
         }
-        .padding(12)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: isSelected ? 2 : 1)
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 14))
+        .padding(Spacing.l)
+        .cardSurface(radius: Radius.largeCard, isSelected: isSelected)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Top story: \(story.headline), from \(story.sourceNames.joined(separator: ", "))")
         .accessibilityAddTraits(.isButton)

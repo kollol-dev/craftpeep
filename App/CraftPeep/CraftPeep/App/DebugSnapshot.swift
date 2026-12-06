@@ -12,7 +12,7 @@ import WidgetRender
 ///   open --env CRAFTPEEP_SNAPSHOT=overview,select CraftPeep.app
 ///
 /// Options: a section name (overview, ai, news, radar, saved, source), `select` to select the first story,
-/// `panels` to also show Settings and the menu bar panel in plain windows so they can be captured.
+/// `components` for the design system gallery, `panels` to also show Settings and the menu bar panel in plain windows so they can be captured.
 /// PNGs are written to the app's Application Support/CraftPeep/snapshots.
 /// Translucent chrome (sidebar, toolbar buttons) comes out blank; that is a limit of the capture.
 enum DebugSnapshot {
@@ -45,6 +45,9 @@ enum DebugSnapshot {
                     model.recordMemoryReadingForSnapshot()
                     try? await Task.sleep(for: .milliseconds(100))
                 }
+            }
+            if options.contains("components") {
+                show(ComponentGallery(), title: "Components", size: NSSize(width: 920, height: 560))
             }
             if options.contains("panels") {
                 await model.loadGalleryPreviews()

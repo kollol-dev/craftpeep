@@ -32,7 +32,7 @@ struct PulseView: View {
                 }
             }
             .padding(.horizontal, Spacing.block)
-            .padding(.vertical, 10)
+            .padding(.vertical, Spacing.m)
 
             Divider()
 
@@ -46,7 +46,7 @@ struct PulseView: View {
                         AppModel.openWebLink(item.summary.url)
                         Task { await model.markRead(item.id) }
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text(item.summary.headline)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
@@ -60,7 +60,7 @@ struct PulseView: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, Spacing.block)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, Spacing.s)
                     .accessibilityHint("Opens the article and marks it read")
                 }
             }
@@ -91,7 +91,7 @@ struct PulseView: View {
                 Button("Quit") { NSApp.terminate(nil) }
             }
             .padding(.horizontal, Spacing.block)
-            .padding(.vertical, 10)
+            .padding(.vertical, Spacing.m)
         }
         .frame(width: 360)
     }

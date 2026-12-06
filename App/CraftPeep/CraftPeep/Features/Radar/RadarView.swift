@@ -69,7 +69,7 @@ struct RadarListView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Spacing.xs)
                 .tag(item.id)
                 .accessibilityElement(children: .combine)
             }
@@ -85,8 +85,8 @@ struct RadarListView: View {
             Spacer()
         }
         .font(.callout)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Spacing.l)
+        .padding(.vertical, Spacing.s)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
     }
@@ -111,14 +111,9 @@ struct RepositoryDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.block) {
                 VStack(alignment: .leading, spacing: Spacing.row) {
-                    FlowLayout(spacing: 6, lineSpacing: 6) {
+                    FlowLayout(spacing: Spacing.s, lineSpacing: Spacing.s) {
                         ForEach(([repository.language].compactMap { $0 } + repository.topics).prefix(8), id: \.self) { tag in
-                            Text(tag)
-                                .font(.caption)
-                                .lineLimit(1)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .overlay(Capsule().strokeBorder(.quaternary))
+                            Badge(tag, style: .outline)
                         }
                     }
                     Text(repository.fullName)
@@ -159,7 +154,7 @@ struct RepositoryDetailView: View {
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Spacing.block, verticalSpacing: Spacing.row) {
                     GridRow {
                         Text("Growth").foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text(item.growthStatement)
                             Text(basisExplanation).font(.caption).foregroundStyle(.secondary)
                         }

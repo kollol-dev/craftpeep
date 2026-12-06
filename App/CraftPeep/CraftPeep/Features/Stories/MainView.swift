@@ -194,10 +194,10 @@ struct MainView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             if width < Self.threeColumnWidth, columns == .all {
                 sidebarHiddenForWidth = true
-                withAnimation { columns = .doubleColumn }
+                withAnimation(Motion.animation()) { columns = .doubleColumn }
             } else if width >= Self.threeColumnWidth + 60, sidebarHiddenForWidth {
                 sidebarHiddenForWidth = false
-                withAnimation { columns = .all }
+                withAnimation(Motion.animation()) { columns = .all }
             }
         }
         .onChange(of: columns) { _, visibility in
@@ -383,8 +383,8 @@ struct StoryListView: View {
             }
         }
         .font(.callout)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Spacing.l)
+        .padding(.vertical, Spacing.s)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
     }
@@ -450,26 +450,22 @@ struct DigestView: View {
                     .foregroundStyle(.secondary)
             }
             if !topics.isEmpty {
-                FlowLayout(spacing: 6, lineSpacing: 6) {
+                FlowLayout(spacing: Spacing.s, lineSpacing: Spacing.s) {
                     Text("Developing:").foregroundStyle(.secondary)
                     ForEach(topics) { topic in
                         Button {
                             onTopic(topic)
                         } label: {
                             Label("\(topic.label) · \(topic.recentCount)", systemImage: "flame.fill")
-                                .font(.callout.weight(.medium))
                                 .lineLimit(1)
                                 .fixedSize()
                         }
                         .buttonStyle(.borderless)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(Color.orange.opacity(0.15)))
-                        .foregroundStyle(.orange)
+                        .badgeStyle(.warning)
                         .help("\(topic.recentCount) stories from \(topic.reporterCount) sources in two days, about \(Int(topic.surge.rounded()))× the usual. Click to list them.")
                     }
                 }
-                .padding(.top, 2)
+                .padding(.top, Spacing.xxs)
             }
         }
         .padding(.vertical, Spacing.row)
@@ -538,7 +534,7 @@ struct StoryRow: View {
             Circle()
                 .fill(story.isRead ? Color.clear : Color.accentColor)
                 .frame(width: 7, height: 7)
-                .padding(.top, 6)
+                .padding(.top, Spacing.s)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: Spacing.tight) {
@@ -552,7 +548,7 @@ struct StoryRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(density.excerptLines)
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.s) {
                     if let kind = story.kind {
                         Label(kind.label, systemImage: kind.symbol)
                             .labelStyle(.titleAndIcon)
@@ -578,7 +574,7 @@ struct StoryRow: View {
                     Color.source(story.sourceNames.first ?? "?").opacity(0.15)
                 }
                 .frame(width: 72, height: 54)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                 .opacity(story.isRead ? 0.6 : 1)
             }
         }
@@ -616,7 +612,7 @@ struct FailingSourcesView: View {
             Text("Sources that failed last time")
                 .font(.headline)
             ForEach(sources) { source in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(source.name)
                     Text(source.lastError ?? "Unknown error")
                         .font(.caption)

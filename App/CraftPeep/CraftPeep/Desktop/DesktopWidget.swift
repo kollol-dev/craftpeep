@@ -38,122 +38,6 @@ struct DesktopWidgetItem: Identifiable, Equatable {
 
 // MARK: - Appearance
 
-/// How a widget is drawn, chosen per widget, in the spirit of the system's own widget styles.
-enum WidgetStyle: String, CaseIterable, Identifiable {
-    /// Translucent, following the Mac's light or dark appearance.
-    case automatic
-    case light
-    case dark
-    /// Mostly see-through, letting the wallpaper show.
-    case clear
-    /// Filled with the widget's colour.
-    case tinted
-    /// Liquid Glass on macOS 26 and later; the translucent material of Automatic on earlier systems.
-    case glass
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .automatic: "Automatic"
-        case .light: "Light"
-        case .dark: "Dark"
-        case .clear: "Clear"
-        case .tinted: "Tinted"
-        case .glass: "Glass"
-        }
-    }
-}
-
-enum WidgetTint: String, CaseIterable, Identifiable {
-    case blue, indigo, purple, pink, red, orange, yellow, green, teal, graphite
-
-    var id: String { rawValue }
-
-    var label: String { rawValue.capitalized }
-
-    var color: Color {
-        switch self {
-        case .blue: .blue
-        case .indigo: .indigo
-        case .purple: .purple
-        case .pink: .pink
-        case .red: .red
-        case .orange: .orange
-        case .yellow: .yellow
-        case .green: .green
-        case .teal: .teal
-        case .graphite: Color(white: 0.45)
-        }
-    }
-}
-
-struct WidgetAppearance: Equatable {
-    var style: WidgetStyle
-    var tint: WidgetTint
-    var textSize: WidgetTextScale = .standard
-
-    static let standard = WidgetAppearance(style: .automatic, tint: .blue)
-
-    init(style: WidgetStyle, tint: WidgetTint, textSize: WidgetTextScale = .standard) {
-        self.style = style
-        self.tint = tint
-        self.textSize = textSize
-    }
-
-    /// Unknown stored values fall back to the defaults rather than failing.
-    init(_ instance: WidgetInstance) {
-        style = WidgetStyle(rawValue: instance.style) ?? .automatic
-        tint = WidgetTint(rawValue: instance.tint) ?? .blue
-        textSize = WidgetTextScale(stored: instance.textSize)
-    }
-
-    /// Light, dark and tinted widgets look the same whatever the Mac is set to; the others follow it.
-    var colorScheme: ColorScheme? {
-        switch style {
-        case .light: .light
-        case .dark, .tinted: .dark
-        case .automatic, .clear, .glass: nil
-        }
-    }
-
-    /// What the widget file's "accent" colour means here. On a tinted widget the tint is the background,
-    /// so headings turn white; on a light one, yellow is deepened so it stays readable.
-    var accent: Color {
-        switch style {
-        case .tinted: .white
-        case .light where tint == .yellow: tint.color.mix(with: .black, by: 0.3)
-        default: tint.color
-        }
-    }
-
-    @ViewBuilder
-    var background: some View {
-        let shape = RoundedRectangle(cornerRadius: DesktopWidgetContent.cornerRadius, style: .continuous)
-        switch style {
-        case .automatic:
-            shape.fill(.regularMaterial)
-        case .light:
-            shape.fill(Color(white: 0.98))
-        case .dark:
-            shape.fill(Color(white: 0.11))
-        case .clear:
-            shape.fill(.ultraThinMaterial.opacity(0.55))
-        case .glass:
-            if #available(macOS 26, *) {
-                Color.clear.glassEffect(.regular, in: shape)
-            } else {
-                shape.fill(.regularMaterial)
-            }
-        case .tinted:
-            shape.fill(LinearGradient(
-                colors: [tint.color.mix(with: .white, by: 0.12), tint.color.mix(with: .black, by: 0.22)],
-                startPoint: .top, endPoint: .bottom
-            ))
-        }
-    }
-}
-
 extension WidgetSize {
     var contentSize: NSSize {
         switch self {
@@ -331,7 +215,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             panel.orderFront(nil)
             steps.append { [weak self] in
                 NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.28
+                    context.duration = Motion.popIn
                     context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                     panel.animator().alphaValue = 1
                     if rise > 0 { panel.animator().setFrameOrigin(target) }
@@ -460,7 +344,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
         return (last.x - first.x) / CGFloat(last.time - first.time)
     }
 
-    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    static var reduceMotion: Bool { Motion.reduced }
 
     /// Desktop widgets sit just above the desktop icons; widgets kept on top float above other windows,
     /// including full-screen apps, on every Space.
@@ -501,7 +385,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             let target: CGFloat = near ? 0.12 : 1
             if abs(panel.alphaValue - target) > 0.01 {
                 NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.18
+                    context.duration = Motion.fade
                     panel.animator().alphaValue = target
                 }
             }
@@ -649,8 +533,8 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             animating.insert(ObjectIdentifier(panel))
             steps.append { [weak self] in
                 NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.42
-                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
+                    context.duration = Motion.glide
+                    context.timingFunction = Motion.settleCurve
                     panel.animator().setFrame(NSRect(origin: target, size: panel.frame.size), display: true)
                 } completionHandler: {
                     MainActor.assumeIsolated {
@@ -877,7 +761,7 @@ private struct TintedText: ViewModifier {
 /// Draws a widget inside the standard frame: header, content and footer. Used on the desktop and for previews.
 struct DesktopWidgetContent: View {
     /// The system's widgets use a large, continuous corner; matching it is most of what makes one feel native.
-    static let cornerRadius: CGFloat = 22
+    static let cornerRadius = Radius.widget
 
     let state: DesktopWidgetState
     let name: String
@@ -886,6 +770,7 @@ struct DesktopWidgetContent: View {
     let perform: (RenderAction) -> Void
 
     @Environment(\.colorScheme) private var systemScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
@@ -913,7 +798,7 @@ struct DesktopWidgetContent: View {
     @ViewBuilder
     private var backdrop: some View {
         ZStack {
-            appearance.background
+            appearance.background(reduceTransparency: reduceTransparency)
             switch appearance.style {
             case .tinted:
                 LinearGradient(colors: [.white.opacity(0.18), .clear], startPoint: .top, endPoint: .center)
@@ -939,6 +824,8 @@ struct DesktopWidgetContent: View {
     }
 
     private func headerBar(_ header: WidgetHeader) -> some View {
+        // The widget chrome's off-scale values (9, 10, 13, 14) line the header and footer up with the
+        // content the widget renderer draws, which has its own metrics. Change them together or not at all.
         HStack(spacing: 9) {
             iconTile(header.symbol)
             if header.options.isEmpty {
@@ -956,12 +843,13 @@ struct DesktopWidgetContent: View {
                         if option.id == "saved", header.options.count > 4 { Divider() }
                     }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Spacing.xs) {
                         Text(header.title)
                             .font(.system(.headline, design: .rounded, weight: .bold))
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .heavy))
+                            .font(.caption2.weight(.heavy))
+                            .imageScale(.small)
                             .foregroundStyle(.secondary)
                     }
                     .contentShape(Rectangle())
@@ -974,23 +862,21 @@ struct DesktopWidgetContent: View {
             }
             Spacer(minLength: 4)
             if case .ready(_, _, let unread) = state, unread > 0 {
-                Text("\(unread) new")
-                    .font(.system(.caption2, design: .rounded, weight: .bold))
-                    .foregroundStyle(appearance.style == .tinted ? appearance.tint.color : .white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(appearance.style == .tinted ? AnyShapeStyle(.white) : AnyShapeStyle(appearance.accent.gradient), in: Capsule())
+                Badge("\(unread) new", style: .count(
+                    fill: appearance.style == .tinted ? AnyShapeStyle(.white) : AnyShapeStyle(appearance.accent.gradient),
+                    text: appearance.style == .tinted ? appearance.tint.color : .white
+                ))
                     .accessibilityLabel("\(unread) unread")
             }
         }
         .padding(.horizontal, 14)
         .padding(.top, 13)
-        .padding(.bottom, 2)
+        .padding(.bottom, Spacing.xxs)
     }
 
     /// A small app-icon-like tile: the widget's colour with a white symbol.
     private func iconTile(_ symbol: String) -> some View {
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
+        RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
             .fill(appearance.style == .tinted
                   ? AnyShapeStyle(.white.opacity(0.22))
                   : AnyShapeStyle(LinearGradient(colors: [appearance.tint.color.mix(with: .white, by: 0.15), appearance.tint.color.mix(with: .black, by: 0.15)],
@@ -998,7 +884,7 @@ struct DesktopWidgetContent: View {
             .frame(width: 24, height: 24)
             .overlay {
                 Image(systemName: symbol)
-                    .font(.system(size: 11.5, weight: .bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(.white)
             }
             .shadow(color: appearance.tint.color.opacity(appearance.style == .tinted ? 0 : 0.35), radius: 3, y: 1)
@@ -1039,7 +925,7 @@ struct DesktopWidgetContent: View {
     }
 
     private func message(_ text: String, symbol: String) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Spacing.m) {
             Image(systemName: symbol)
                 .font(.title2)
                 .foregroundStyle(.secondary)
@@ -1049,7 +935,7 @@ struct DesktopWidgetContent: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(16)
+        .padding(Spacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -1071,20 +957,11 @@ struct DesktopWidgetContent: View {
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 10)
-        .padding(.top, 4)
+        .padding(.top, Spacing.xs)
     }
 
     private func footerButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 20, height: 20)
-                .background(.quaternary.opacity(0.6), in: Circle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(help)
+        IconButton(symbol: symbol, help: help, size: .compact, fill: .subtle, action: action)
     }
 }
 
@@ -1100,10 +977,10 @@ private struct DockTabView: View {
         Button(action: action) {
             // Rounded only on the side facing into the screen.
             let shape = side == .left
-                ? UnevenRoundedRectangle(bottomTrailingRadius: 7, topTrailingRadius: 7, style: .continuous)
-                : UnevenRoundedRectangle(topLeadingRadius: 7, bottomLeadingRadius: 7, style: .continuous)
+                ? UnevenRoundedRectangle(bottomTrailingRadius: Radius.small, topTrailingRadius: Radius.small, style: .continuous)
+                : UnevenRoundedRectangle(topLeadingRadius: Radius.small, bottomLeadingRadius: Radius.small, style: .continuous)
             Image(systemName: side == .left ? "chevron.compact.right" : "chevron.compact.left")
-                .font(.system(size: 14, weight: .bold))
+                .font(.title3.weight(.bold))
                 .foregroundStyle(.white)
                 .frame(width: DesktopLayout.tabSize.width, height: DesktopLayout.tabSize.height)
                 .background(tint.opacity(hovering ? 1 : 0.8).gradient, in: shape)

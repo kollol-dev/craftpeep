@@ -115,15 +115,11 @@ struct WidgetSettingsView: View {
                 }
                 ForEach(available, id: \.id) { definition in
                     HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
+                            HStack(spacing: Spacing.s) {
                                 Text(definition.name)
                                 if model.userWidgetIDs.contains(definition.id) {
-                                    Text("Yours")
-                                        .font(.caption2.weight(.medium))
-                                        .padding(.horizontal, 5)
-                                        .padding(.vertical, 1)
-                                        .background(.quaternary, in: Capsule())
+                                    Badge("Yours")
                                 }
                             }
                             if let description = definition.description {
@@ -144,7 +140,7 @@ struct WidgetSettingsView: View {
                                     perform: { _ in }
                                 )
                                 .frame(width: WidgetSize.medium.contentSize.width, height: WidgetSize.medium.contentSize.height)
-                                .padding(12)
+                                .padding(Spacing.l)
                             }
                         Button("Add to Desktop") { Task { await model.addWidget(definition) } }
                         if model.userWidgetIDs.contains(definition.id) {
@@ -215,7 +211,7 @@ private struct WrittenWidgetView: View {
     var body: some View {
         let definition = suggestion.written.definition
         let size: WidgetSize = (definition.sizes ?? [.medium]).contains(.medium) ? .medium : definition.sizes?.first ?? .medium
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.m) {
             Label(suggestion.isEdit ? "\(definition.name), rewritten" : "New widget: \(definition.name)", systemImage: "wand.and.stars")
                 .font(.headline)
             Text(suggestion.written.explanation)
@@ -239,7 +235,7 @@ private struct WrittenWidgetView: View {
                 Button("Discard") { model.discardWrittenWidget() }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.xs)
     }
 }
 
@@ -250,7 +246,7 @@ private struct SuggestionView: View {
     let onDone: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.m) {
             Label("\(suggestion.definition.name), \(suggestion.proposal.size.label.lowercased())", systemImage: "sparkles")
                 .font(.headline)
             Text(suggestion.proposal.explanation)
@@ -281,7 +277,7 @@ private struct SuggestionView: View {
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.xs)
     }
 }
 
@@ -291,11 +287,11 @@ private struct WidgetInstanceRow: View {
     var onChangeWithWords: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .top, spacing: Spacing.xl) {
             controls
             preview
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.xs)
     }
 
     /// The widget as it looks on the desktop now, at a smaller scale, so a change of style shows at once.
@@ -314,26 +310,16 @@ private struct WidgetInstanceRow: View {
             .allowsHitTesting(false)
             .accessibilityLabel("Preview of \(item.definition.name) as it looks on the desktop")
             .overlay(alignment: .topLeading) {
-                Button {
+                IconButton(symbol: "xmark", help: "Remove from Desktop", size: .compact, fill: .floating,
+                           label: "Remove \(item.definition.name) from the desktop") {
                     Task { await model.removeWidget(item.id) }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 20, height: 20)
-                        .background(.regularMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(.primary.opacity(0.15)))
-                        .shadow(color: .black.opacity(0.2), radius: 1.5, y: 0.5)
                 }
-                .buttonStyle(.plain)
-                .offset(x: -8, y: -8)
-                .help("Remove from Desktop")
-                .accessibilityLabel("Remove \(item.definition.name) from the desktop")
+                .offset(x: -10, y: -10)
             }
     }
 
     private var controls: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.m) {
             HStack {
                 Text(item.definition.name)
                     .font(.headline)
@@ -413,7 +399,7 @@ private struct TintPicker: View {
     let onSelect: (WidgetTint) -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.s) {
             ForEach(WidgetTint.allCases) { tint in
                 Button {
                     onSelect(tint)
@@ -422,7 +408,7 @@ private struct TintPicker: View {
                         .fill(tint.color)
                         .frame(width: 16, height: 16)
                         .overlay(Circle().strokeBorder(.black.opacity(0.15)))
-                        .padding(2)
+                        .padding(Spacing.xxs)
                         .overlay(Circle().strokeBorder(Color.primary.opacity(selection == tint ? 0.8 : 0), lineWidth: 1.5))
                 }
                 .buttonStyle(.plain)
@@ -460,7 +446,7 @@ private struct SettingControl: View {
                 }
             }
         case .string:
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
                 TextField(setting.label, text: $text)
                     .onSubmit { onChange(.string(String(text.trimmingCharacters(in: .whitespaces).prefix(80)))) }
                     .onAppear { if case .string(let current)? = value { text = current } }

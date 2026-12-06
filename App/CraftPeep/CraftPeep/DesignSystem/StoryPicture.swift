@@ -69,7 +69,7 @@ extension Color {
 /// A source's initial on its colour: what a story with no picture shows. Never a stock image.
 struct SourceTile: View {
     let name: String
-    var cornerRadius: CGFloat = 6
+    var cornerRadius: CGFloat = Radius.small
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -125,7 +125,7 @@ struct FeedPicture<Placeholder: View>: View {
             guard allowed, let address, let store else { return }
             let loaded = await store.image(at: address, maxPixelSize: Int(points * 2))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.15)) { image = loaded }
+            withAnimation(Motion.animation(Motion.quick)) { image = loaded }
         }
     }
 }
@@ -149,18 +149,18 @@ struct StoryCover: View {
                     .clipped()
                 // Too small to read on list thumbnails and widget rows; the artwork alone is enough there.
                 if side >= 80, !source.isEmpty {
-                    HStack(spacing: 5) {
-                        SourceTile(name: source, cornerRadius: 4)
+                    HStack(spacing: Spacing.xs) {
+                        SourceTile(name: source, cornerRadius: Radius.tile)
                             .frame(width: 18, height: 18)
                         if let symbol {
                             Image(systemName: symbol)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white.opacity(0.9))
                         }
                     }
-                    .padding(5)
-                    .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .padding(8)
+                    .padding(Spacing.xs)
+                    .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                    .padding(Spacing.m)
                 }
             }
         }

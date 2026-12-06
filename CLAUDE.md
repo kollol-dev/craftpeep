@@ -14,6 +14,7 @@ The owner is a senior software engineer. Be direct, give opinions with reasons, 
 | [Docs/AI_STRATEGY.md](Docs/AI_STRATEGY.md) | Provider abstraction, cost control |
 | [Docs/DATA_SOURCES.md](Docs/DATA_SOURCES.md) | Per-source API status and terms |
 | [Docs/SECURITY.md](Docs/SECURITY.md) | Threat model |
+| [Docs/DESIGN_SYSTEM.md](Docs/DESIGN_SYSTEM.md) | UI tokens and shared components |
 | [Docs/ROADMAP.md](Docs/ROADMAP.md) | Milestones and current state |
 | [Docs/DECISIONS.md](Docs/DECISIONS.md) | ADRs; check status before relying on one |
 | [Docs/REFERENCE_ANALYSIS.md](Docs/REFERENCE_ANALYSIS.md) | Kakuchi research |
