@@ -9,7 +9,7 @@ let package = Package(
             name: "CraftPeepKit",
             targets: [
                 "Domain", "Persistence", "Ingestion", "Intelligence", "AI", "WidgetBuilder",
-                "WidgetSpec", "WidgetExpr", "WidgetRuntime", "WidgetRender", "Images"
+                "WidgetSpec", "WidgetExpr", "WidgetRuntime", "WidgetRender", "Images", "DesktopLayout"
             ]
         )
     ],
@@ -44,6 +44,8 @@ let package = Package(
         ),
         .target(name: "WidgetRender", dependencies: ["WidgetSpec", "WidgetExpr"]),
         .target(name: "WidgetBuilder", dependencies: ["AI", "WidgetSpec", "Domain"]),
+        .target(name: "DesktopLayout", dependencies: ["Domain", "WidgetSpec"]),
+        .testTarget(name: "DesktopLayoutTests", dependencies: ["DesktopLayout", "Domain", "WidgetSpec", "WidgetRuntime"]),
         .testTarget(name: "WidgetExprTests", dependencies: ["WidgetExpr"]),
         .testTarget(name: "WidgetSpecTests", dependencies: ["WidgetSpec"]),
         .testTarget(
@@ -51,7 +53,7 @@ let package = Package(
             dependencies: ["Ingestion", "Persistence", "Domain", .product(name: "GRDB", package: "GRDB.swift")],
             resources: [.copy("Fixtures")]
         ),
-        .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain"]),
+        .testTarget(name: "PersistenceTests", dependencies: ["Persistence", "Domain", .product(name: "GRDB", package: "GRDB.swift")]),
         .testTarget(name: "ImagesTests", dependencies: ["Images", "Ingestion", "Domain"]),
         .testTarget(
             name: "WidgetRuntimeTests",

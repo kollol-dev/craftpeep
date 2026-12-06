@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Tests and Release build
+    # The project file uses Xcode 27's format, so this needs the Xcode 27 image, pinned to the
+    # Xcode the project is developed with.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Tags tell the migration check which migrations have shipped.
+          fetch-depth: 0
+
+      # The same script as /verify. Every mode runs here: migrations and packaging add about a minute.
+      # No signing secrets exist in this workflow; nothing is notarised or published.
+      - name: Verify
+        env:
+          VERIFY_WORK_DIR: ${{ runner.temp }}/verify
+        run: ./scripts/verify.sh --all
+
+      - name: Keep logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-logs
+          path: ${{ runner.temp }}/verify/*.log
+          if-no-files-found: ignore

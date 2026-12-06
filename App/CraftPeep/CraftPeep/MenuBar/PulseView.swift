@@ -72,6 +72,18 @@ struct PulseView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
+                if !model.widgets.isEmpty {
+                    Menu {
+                        WidgetCanvasMenu(model: model)
+                    } label: {
+                        Image(systemName: "square.grid.2x2")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Desktop widgets")
+                    .accessibilityLabel("Desktop widgets")
+                }
                 Button("Open CraftPeep") {
                     openWindow(id: "main")
                     NSApp.activate()

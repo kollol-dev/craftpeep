@@ -41,6 +41,9 @@ struct CraftPeepApp: App {
                         .disabled(model.section == .radar)
                 }
             }
+            CommandMenu("Widgets") {
+                WidgetCanvasMenu(model: model)
+            }
             CommandMenu("Story") {
                 // Command-Return, not plain Return: a menu shortcut without a modifier would also fire while
                 // typing in the search field. Plain Return is handled by the story list itself.

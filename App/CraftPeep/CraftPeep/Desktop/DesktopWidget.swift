@@ -1,4 +1,5 @@
 import AppKit
+import DesktopLayout
 import Domain
 import SwiftUI
 import WidgetBuilder
@@ -23,6 +24,13 @@ struct DesktopWidgetItem: Identifiable, Equatable {
 
     var id: String { instance.id }
     var size: WidgetSize { WidgetSize(rawValue: instance.size) ?? .medium }
+    var keepsOnTop: Bool { instance.layer == "top" }
+    /// Click Through applies only to a widget kept on top; on the desktop it would just be unreachable.
+    var clicksThrough: Bool { keepsOnTop && instance.clickThrough }
+    /// The edge the widget is docked to. Widgets shown on every display are never docked.
+    var dockedSide: DockSide? {
+        instance.displays == "all" ? nil : instance.docked.flatMap(DockSide.init(rawValue:))
+    }
     var appearance: WidgetAppearance { WidgetAppearance(instance) }
 }
 
@@ -38,6 +46,8 @@ enum WidgetStyle: String, CaseIterable, Identifiable {
     case clear
     /// Filled with the widget's colour.
     case tinted
+    /// Liquid Glass on macOS 26 and later; the translucent material of Automatic on earlier systems.
+    case glass
 
     var id: String { rawValue }
 
@@ -48,6 +58,7 @@ enum WidgetStyle: String, CaseIterable, Identifiable {
         case .dark: "Dark"
         case .clear: "Clear"
         case .tinted: "Tinted"
+        case .glass: "Glass"
         }
     }
 }
@@ -97,7 +108,7 @@ struct WidgetAppearance: Equatable {
         switch style {
         case .light: .light
         case .dark, .tinted: .dark
-        case .automatic, .clear: nil
+        case .automatic, .clear, .glass: nil
         }
     }
 
@@ -123,6 +134,12 @@ struct WidgetAppearance: Equatable {
             shape.fill(Color(white: 0.11))
         case .clear:
             shape.fill(.ultraThinMaterial.opacity(0.55))
+        case .glass:
+            if #available(macOS 26, *) {
+                Color.clear.glassEffect(.regular, in: shape)
+            } else {
+                shape.fill(.regularMaterial)
+            }
         case .tinted:
             shape.fill(LinearGradient(
                 colors: [tint.color.mix(with: .white, by: 0.12), tint.color.mix(with: .black, by: 0.22)],
@@ -174,6 +191,39 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
     private var lastItems: [DesktopWidgetItem] = []
     private weak var model: AppModel?
     private var screenObserver: NSObjectProtocol?
+    /// A pending settle per window, restarted by every move so a drag is left alone until it ends.
+    private var settleTasks: [PanelKey: Task<Void, Never>] = [:]
+    /// Set while this controller moves windows itself, so those moves are not treated as drags.
+    private var movingProgrammatically = false
+    /// Where every window was before the last Arrange, for Undo Arrange.
+    private var beforeArrange: [PanelKey: NSPoint] = [:] {
+        didSet { if beforeArrange.isEmpty != oldValue.isEmpty { onUndoArrangeChange?(!beforeArrange.isEmpty) } }
+    }
+    /// Told when Undo Arrange becomes available or stops being available.
+    var onUndoArrangeChange: ((Bool) -> Void)?
+
+    /// Widgets cannot be dragged while locked.
+    var locked = false {
+        didSet { for panel in panels.values { panel.isMovableByWindowBackground = !locked } }
+    }
+
+    /// Hidden widgets keep their windows, just off screen.
+    var hidden = false {
+        didSet {
+            guard hidden != oldValue else { return }
+            applyVisibility()
+        }
+    }
+
+    /// The tab on the screen edge for each docked widget, by widget.
+    private var tabs: [String: NSPanel] = [:]
+    /// Recent horizontal positions of each window being dragged, to tell a flick from a placement.
+    private var moveSamples: [PanelKey: [(time: TimeInterval, x: CGFloat)]] = [:]
+
+    var canUndoArrange: Bool { !beforeArrange.isEmpty }
+
+    /// Watches the pointer while any widget lets clicks through, to fade that widget as it comes near.
+    private var fadeTimer: Timer?
 
     func sync(model: AppModel, items: [DesktopWidgetItem]) {
         self.model = model
@@ -195,23 +245,261 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             panel.orderOut(nil)
             panels[key] = nil
             sizes[key] = nil
+            settleTasks.removeValue(forKey: key)?.cancel()
+            beforeArrange[key] = nil
         }
         for (index, (key, item, screen)) in wanted.enumerated() {
             if let panel = panels[key] {
                 if sizes[key] != item.size {
                     // Keep the top-left corner where the user put it when the size changes.
                     let top = panel.frame.maxY
+                    movingProgrammatically = true
                     panel.setContentSize(item.size.contentSize)
                     panel.setFrameTopLeftPoint(NSPoint(x: panel.frame.minX, y: top))
+                    movingProgrammatically = false
+                    // A bigger widget may now cover a neighbour.
+                    settle(key, after: .zero)
                 }
             } else {
                 let origin = screen.map { Self.origin(for: item.instance, size: item.size.contentSize, on: $0, display: key.display ?? "") }
                     ?? Self.origin(for: item.instance, size: item.size.contentSize, index: index)
                 let panel = makePanel(model: model, item: item, origin: origin)
                 panels[key] = panel
-                panel.orderFront(nil)
             }
             sizes[key] = item.size
+            if let panel = panels[key] { applyLayer(of: item, to: panel) }
+        }
+        applyVisibility()
+        updateFadeTimer()
+    }
+
+    // MARK: Visibility and docking
+
+    /// Shows, hides or docks every window to match the widgets and the Hide All state, and keeps a tab on
+    /// the edge for each docked widget.
+    private func applyVisibility() {
+        let items = Dictionary(lastItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var wantedTabs: Set<String> = []
+        var appearing: [NSPanel] = []
+        for (key, panel) in panels {
+            guard let item = items[key.instanceID] else { continue }
+            if key.display == nil, let side = item.dockedSide {
+                wantedTabs.insert(item.id)
+                if panel.isVisible { slideOff(panel, side: side) }
+                if !hidden { showTab(for: item, side: side, panel: panel) }
+            } else if hidden {
+                panel.orderOut(nil)
+            } else if !panel.isVisible {
+                if let tab = tabs[item.id] {
+                    // Coming back from the edge: slide in from where the tab is.
+                    slideIn(panel, to: home(of: item, size: panel.frame.size), from: tab)
+                } else {
+                    appearing.append(panel)
+                }
+            }
+        }
+        reveal(appearing)
+        for (id, tab) in tabs where !wantedTabs.contains(id) || hidden {
+            tab.orderOut(nil)
+            if !wantedTabs.contains(id) { tabs[id] = nil }
+        }
+    }
+
+    /// Windows mid-way through appearing; their animated moves are not drags.
+    private var revealing: Set<ObjectIdentifier> = []
+
+    /// Brings widgets on screen one after another, top-right first: each fades in and rises a little.
+    /// With Reduce Motion on they only fade.
+    private func reveal(_ list: [NSPanel]) {
+        let ordered = list.sorted { a, b in
+            a.frame.maxY != b.frame.maxY ? a.frame.maxY > b.frame.maxY : a.frame.maxX > b.frame.maxX
+        }
+        let rise: CGFloat = Self.reduceMotion ? 0 : 10
+        var steps: [() -> Void] = []
+        for panel in ordered {
+            let target = panel.frame.origin
+            revealing.insert(ObjectIdentifier(panel))
+            panel.alphaValue = 0
+            movingProgrammatically = true
+            panel.setFrameOrigin(NSPoint(x: target.x, y: target.y - rise))
+            movingProgrammatically = false
+            panel.orderFront(nil)
+            steps.append { [weak self] in
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.28
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    panel.animator().alphaValue = 1
+                    if rise > 0 { panel.animator().setFrameOrigin(target) }
+                } completionHandler: {
+                    MainActor.assumeIsolated {
+                        self?.revealing.remove(ObjectIdentifier(panel))
+                        // Make sure it ends exactly where it belongs.
+                        if panel.frame.origin != target {
+                            self?.movingProgrammatically = true
+                            panel.setFrameOrigin(target)
+                            self?.movingProgrammatically = false
+                        }
+                    }
+                }
+            }
+        }
+        Self.runStaggered(steps[...], interval: 0.07)
+    }
+
+    /// Runs each step `interval` after the previous one actually ran. Chaining, rather than scheduling every
+    /// step up front, keeps the gaps when the main thread is busy laying out new windows: up-front deadlines
+    /// all fall due during the stall and fire together.
+    private static func runStaggered(_ steps: ArraySlice<() -> Void>, interval: TimeInterval) {
+        guard let first = steps.first else { return }
+        DispatchQueue.main.async {
+            first()
+            let rest = steps.dropFirst()
+            guard !rest.isEmpty else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + interval) { runStaggered(rest, interval: interval) }
+        }
+    }
+
+    /// Where a docked widget comes back to: its stored position, or the top-right of the main display.
+    private func home(of item: DesktopWidgetItem, size: NSSize) -> NSPoint {
+        Self.origin(for: item.instance, size: size, index: 0)
+    }
+
+    private func slideOff(_ panel: NSPanel, side: DockSide) {
+        guard let visible = (panel.screen ?? NSScreen.main)?.visibleFrame else { panel.orderOut(nil); return }
+        move(panel, to: DesktopLayout.offscreenFrame(for: panel.frame, side: side, in: visible).origin, animate: !Self.reduceMotion)
+        panel.orderOut(nil)
+    }
+
+    private func slideIn(_ panel: NSPanel, to home: NSPoint, from tab: NSPanel) {
+        let side: DockSide = tab.frame.midX < (tab.screen?.frame.midX ?? 0) ? .left : .right
+        let visible = (tab.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        let target = NSRect(origin: home, size: panel.frame.size)
+        movingProgrammatically = true
+        panel.setFrame(DesktopLayout.offscreenFrame(for: target, side: side, in: visible), display: false)
+        movingProgrammatically = false
+        panel.orderFront(nil)
+        move(panel, to: home, animate: !Self.reduceMotion)
+    }
+
+    private func showTab(for item: DesktopWidgetItem, side: DockSide, panel: NSPanel) {
+        let size = panel.frame.size
+        let homeFrame = NSRect(origin: home(of: item, size: size), size: size)
+        let screen = NSScreen.screens.first { $0.visibleFrame.intersects(homeFrame) } ?? NSScreen.main
+        guard let visible = screen?.visibleFrame else { return }
+        let frame = DesktopLayout.tabFrame(for: homeFrame, side: side, in: visible)
+        let tab = tabs[item.id] ?? makeTab()
+        tabs[item.id] = tab
+        tab.contentView = NSHostingView(rootView: DockTabView(
+            name: item.definition.name, side: side, tint: item.appearance.tint.color
+        ) { [weak self] in
+            guard let self else { return }
+            Task { await self.model?.undockWidget(item.id) }
+        })
+        tab.level = item.keepsOnTop ? .floating : Self.desktopLevel
+        tab.setFrame(frame, display: true)
+        tab.orderFront(nil)
+    }
+
+    private func makeTab() -> NSPanel {
+        let tab = NSPanel(contentRect: NSRect(origin: .zero, size: DesktopLayout.tabSize),
+                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        tab.isReleasedWhenClosed = false
+        tab.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        tab.isOpaque = false
+        tab.backgroundColor = .clear
+        tab.hasShadow = true
+        tab.hidesOnDeactivate = false
+        return tab
+    }
+
+    /// Takes every widget window and tab off screen and forgets them, so the next sync places each one
+    /// afresh. Used by Reset Widgets.
+    func removeAllWindows() {
+        for task in settleTasks.values { task.cancel() }
+        settleTasks = [:]
+        for panel in panels.values { panel.orderOut(nil) }
+        for tab in tabs.values { tab.orderOut(nil) }
+        panels = [:]
+        sizes = [:]
+        tabs = [:]
+        moveSamples = [:]
+        beforeArrange = [:]
+    }
+
+    /// Docks a widget from its menu, as a flick would.
+    func dock(_ instanceID: String, side: DockSide) async {
+        let key = PanelKey(instanceID: instanceID, display: nil)
+        guard let panel = panels[key], let visible = (panel.screen ?? NSScreen.main)?.visibleFrame else { return }
+        let home = DesktopLayout.homeFrame(for: panel.frame, in: visible)
+        slideOff(panel, side: side)
+        await model?.widgetDocked(instanceID, side: side, home: home.origin)
+    }
+
+    /// Edges of a display that do not border another display, where a widget can be docked.
+    private static func openSides(of screen: NSScreen) -> Set<DockSide> {
+        var sides = Set(DockSide.allCases)
+        for other in NSScreen.screens where other != screen {
+            let overlapsVertically = other.frame.maxY > screen.frame.minY && other.frame.minY < screen.frame.maxY
+            guard overlapsVertically else { continue }
+            if abs(other.frame.maxX - screen.frame.minX) < 1 { sides.remove(.left) }
+            if abs(other.frame.minX - screen.frame.maxX) < 1 { sides.remove(.right) }
+        }
+        return sides
+    }
+
+    /// Sideways speed over the last part of a drag, in points per second.
+    private func releaseSpeed(_ key: PanelKey) -> CGFloat {
+        guard let samples = moveSamples[key], let last = samples.last else { return 0 }
+        let recent = samples.filter { last.time - $0.time <= 0.12 }
+        guard let first = recent.first, last.time - first.time > 0.01 else { return 0 }
+        return (last.x - first.x) / CGFloat(last.time - first.time)
+    }
+
+    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// Desktop widgets sit just above the desktop icons; widgets kept on top float above other windows,
+    /// including full-screen apps, on every Space.
+    private func applyLayer(of item: DesktopWidgetItem, to panel: NSPanel) {
+        if item.keepsOnTop {
+            panel.level = .floating
+            panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        } else {
+            panel.level = Self.desktopLevel
+            panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        }
+        panel.ignoresMouseEvents = item.clicksThrough
+        if !item.clicksThrough { panel.alphaValue = 1 }
+    }
+
+    private static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+
+    /// Polls the pointer ten times a second, only while some widget lets clicks through. Needs no
+    /// permission, unlike watching mouse events system-wide.
+    private func updateFadeTimer() {
+        let throughKeys = Set(lastItems.filter(\.clicksThrough).map(\.id))
+        guard !throughKeys.isEmpty else {
+            fadeTimer?.invalidate()
+            fadeTimer = nil
+            return
+        }
+        guard fadeTimer == nil else { return }
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.fadeNearPointer() }
+        }
+    }
+
+    private func fadeNearPointer() {
+        let pointer = NSEvent.mouseLocation
+        let through = Set(lastItems.filter(\.clicksThrough).map(\.id))
+        for (key, panel) in panels where through.contains(key.instanceID) {
+            let near = panel.frame.insetBy(dx: -24, dy: -24).contains(pointer)
+            let target: CGFloat = near ? 0.12 : 1
+            if abs(panel.alphaValue - target) > 0.01 {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.18
+                    panel.animator().alphaValue = target
+                }
+            }
         }
     }
 
@@ -235,14 +523,13 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
         panel.isReleasedWhenClosed = false
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         // On every Space, left alone by Mission Control, and not part of window cycling.
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        applyLayer(of: item, to: panel)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
+        panel.isMovableByWindowBackground = !locked
         panel.contentView = NSHostingView(
             rootView: DesktopWidgetView(model: model, instanceID: item.id)
                 .environment(\.imageStore, model.images)
@@ -254,10 +541,90 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
     }
 
     func windowDidMove(_ notification: Notification) {
-        guard let moved = notification.object as? NSPanel,
+        guard !movingProgrammatically, let moved = notification.object as? NSPanel,
+              !revealing.contains(ObjectIdentifier(moved)),
               let key = panels.first(where: { $0.value === moved })?.key else { return }
-        let origin = moved.frame.origin
-        Task { await model?.widgetMoved(key.instanceID, to: origin, display: key.display) }
+        // A drag moves the window many times; snapping waits until the mouse is up and it has stopped.
+        beforeArrange = [:]
+        let now = ProcessInfo.processInfo.systemUptime
+        moveSamples[key, default: []].append((now, moved.frame.midX))
+        moveSamples[key]?.removeAll { now - $0.time > 0.3 }
+        settle(key, after: .milliseconds(180))
+    }
+
+    /// Snaps a window into place once it has stopped moving, then stores where it ended up.
+    private func settle(_ key: PanelKey, after delay: Duration) {
+        settleTasks[key]?.cancel()
+        settleTasks[key] = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            while NSEvent.pressedMouseButtons != 0 {
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+            guard !Task.isCancelled, let self, let panel = self.panels[key] else { return }
+            self.settleTasks[key] = nil
+            let speed = self.releaseSpeed(key)
+            self.moveSamples[key] = nil
+            let screen = panel.screen ?? NSScreen.main
+            // Flicked off an edge, or dragged more than half past it: dock instead of snapping.
+            if key.display == nil, !self.locked, let screen,
+               let side = DesktopLayout.dockSide(for: panel.frame, velocityX: speed, in: screen.visibleFrame,
+                                                 openSides: Self.openSides(of: screen)) {
+                let home = DesktopLayout.homeFrame(for: panel.frame, in: screen.visibleFrame)
+                self.slideOff(panel, side: side)
+                await self.model?.widgetDocked(key.instanceID, side: side, home: home.origin)
+                return
+            }
+            if let screen {
+                let others = self.panels
+                    .filter { $0.key != key && $0.value.isVisible && $0.value.screen == screen }
+                    .map(\.value.frame)
+                let target = DesktopLayout.settle(panel.frame, among: others, in: screen.visibleFrame)
+                if target != panel.frame { self.move(panel, to: target.origin, animate: true) }
+            }
+            await self.model?.widgetMoved(key.instanceID, to: panel.frame.origin, display: key.display)
+        }
+    }
+
+    private func move(_ panel: NSPanel, to origin: NSPoint, animate: Bool) {
+        movingProgrammatically = true
+        panel.setFrame(NSRect(origin: origin, size: panel.frame.size), display: true, animate: animate)
+        movingProgrammatically = false
+    }
+
+    /// Lays every display's widgets out in a grid from its top-right corner, remembering where they were.
+    func arrange() async {
+        // Widgets still popping in would be moved back to where they were appearing; let them finish.
+        for _ in 0..<40 where !revealing.isEmpty {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        var before: [PanelKey: NSPoint] = [:]
+        var moves: [(PanelKey, NSPanel, NSPoint)] = []
+        let visible = panels.filter { $0.value.isVisible }
+        let byScreen = Dictionary(grouping: visible) { $0.value.screen ?? NSScreen.main }
+        for (screen, entries) in byScreen {
+            guard let screen else { continue }
+            let frames = entries.map(\.value.frame)
+            for (entry, frame) in zip(entries, DesktopLayout.arrange(frames, in: screen.visibleFrame)) {
+                before[entry.key] = entry.value.frame.origin
+                moves.append((entry.key, entry.value, frame.origin))
+            }
+        }
+        for (_, panel, origin) in moves { move(panel, to: origin, animate: true) }
+        for (key, panel, _) in moves {
+            await model?.widgetMoved(key.instanceID, to: panel.frame.origin, display: key.display)
+        }
+        beforeArrange = before
+    }
+
+    /// Puts every window back where it was before the last Arrange.
+    func undoArrange() async {
+        let before = beforeArrange
+        beforeArrange = [:]
+        for (key, origin) in before {
+            guard let panel = panels[key] else { continue }
+            move(panel, to: origin, animate: true)
+            await model?.widgetMoved(key.instanceID, to: origin, display: key.display)
+        }
     }
 
     /// A display's lasting identifier, so a copy returns to the same place when that display does.
@@ -372,7 +739,25 @@ struct DesktopWidgetView: View {
                         ))
                     }
                 }
+                Toggle("Keep on Top", isOn: Binding(
+                    get: { item?.keepsOnTop == true },
+                    set: { on in Task { await model.setWidgetKeepsOnTop(instanceID, on) } }
+                ))
+                Toggle("Click Through", isOn: Binding(
+                    get: { item?.clicksThrough == true },
+                    set: { on in Task { await model.setWidgetClicksThrough(instanceID, on) } }
+                ))
+                .disabled(item?.keepsOnTop != true)
+                .help("Clicks reach the window behind, and the widget fades as the pointer comes near. Turn it off from the Widgets menu.")
+                if item?.instance.displays != "all" {
+                    Menu("Dock to Edge") {
+                        Button("Left") { Task { await model.dockWidget(instanceID, side: .left) } }
+                        Button("Right") { Task { await model.dockWidget(instanceID, side: .right) } }
+                    }
+                }
                 Button("Widget Settings…") { showSettings() }
+                Divider()
+                WidgetCanvasMenu(model: model)
                 Divider()
                 Button("Remove from Desktop", role: .destructive) {
                     Task { await model.removeWidget(instanceID) }
@@ -639,5 +1024,33 @@ struct DesktopWidgetContent: View {
         .buttonStyle(.plain)
         .help(help)
         .accessibilityLabel(help)
+    }
+}
+
+/// The tab a docked widget leaves on the edge of the display. Clicking it brings the widget back.
+private struct DockTabView: View {
+    let name: String
+    let side: DockSide
+    let tint: Color
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            // Rounded only on the side facing into the screen.
+            let shape = side == .left
+                ? UnevenRoundedRectangle(bottomTrailingRadius: 7, topTrailingRadius: 7, style: .continuous)
+                : UnevenRoundedRectangle(topLeadingRadius: 7, bottomLeadingRadius: 7, style: .continuous)
+            Image(systemName: side == .left ? "chevron.compact.right" : "chevron.compact.left")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: DesktopLayout.tabSize.width, height: DesktopLayout.tabSize.height)
+                .background(tint.opacity(hovering ? 1 : 0.8).gradient, in: shape)
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Show \(name)")
+        .accessibilityLabel("Show \(name)")
     }
 }

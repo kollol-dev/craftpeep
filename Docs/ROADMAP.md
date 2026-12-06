@@ -323,7 +323,12 @@ Not checked by operating the app: the icon in the Dock and Finder, the menu bar 
 
 ### M7 Desktop experience
 
-- [ ] Multi-display placement, saved layouts, always-on-top, stacks if still wanted
+- [x] Multi-display placement (0.3.0)
+- [x] Canvas, Phase 1: snapping and no overlap, Arrange with Undo, Lock Widget Positions, Hide All, Keep on Top with Click Through (schema v15), Glass style, widget layout files with Restore Previous Widgets. Geometry and layout files covered by `DesktopLayoutTests`; v14 upgrade by `MigrationTests`
+- [x] Widget manager, Phase A: edge docking with tabs (schema v16), pop-in, one-click desktops with three starters, Reset Widgets. Geometry, starters and names covered by `DesktopLayoutTests`; v15 upgrade by `MigrationTests`
+- [ ] Widget manager, Phase B: any widget as a menu bar item; notch shelf
+- [ ] Widget manager, Phase C: AI-written widget files and widget search; page sources for sites without feeds (needs an ADR amending invariant 9)
+- Not planned: widgets on the lock screen. macOS offers third-party apps no supported way to show them there (decided 6 December 2026)
 - [ ] Notifications for high-priority clusters, with a strict default threshold
 - [ ] Global shortcut
 - [ ] Hands-on review of Kakuchi's canvas behaviour before designing this

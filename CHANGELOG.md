@@ -2,6 +2,32 @@
 
 Significant changes, newest first.
 
+## 0.5.0 — 6 December 2026
+
+### Added
+
+- Desktops: switch to a whole new set of widgets in one click (Widgets → Desktops). Three come with CraftPeep (Morning Brief, Developer and Minimal), and you can save your own. Restore Previous Widgets undoes a switch.
+- Flick a widget off the left or right edge, or drag it more than halfway off, and it tucks away behind a small tab. Click the tab to bring it back. Also in the widget's right-click menu.
+- Widgets pop in one after another when they appear. With Reduce Motion on they only fade in.
+- Reset Widgets, for when widgets get into a mess: everything comes back onto the main display, lined up, shown and unlocked. Restore Previous Widgets undoes it.
+
+## 0.4.0 — 6 December 2026
+
+### Added
+
+- Widgets snap into place when you let go: onto the screen's edges and their neighbours', a small gap apart, and not on top of one another when there is room.
+- Arrange Widgets lines your widgets up from the top-right corner of each display; Undo Arrange puts them back.
+- Lock Widget Positions, and Hide All Widgets, remembered between launches. These are in a new Widgets menu, the menu bar item and each widget's right-click menu.
+- Keep on Top keeps a widget above other windows. With Click Through, clicks pass to the window behind and the widget fades as the pointer comes near.
+- A Glass style, using Liquid Glass on macOS 26.
+- Export Widget Layout and Import Widget Layout save and restore your widgets, their settings and positions as a file. API keys are never included. Importing over your widgets keeps them, and Restore Previous Widgets brings them back.
+
+## 0.3.4 — 5 December 2026
+
+### Changed
+
+- No visible changes. Every change is now checked before release: the tests, a clean build, upgrading from databases made by older versions, and the contents of the download (including that the app stays sandboxed).
+
 ## 0.3.3 — 5 December 2026
 
 ### Added

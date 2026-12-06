@@ -41,10 +41,18 @@ Major architecture changes, new dependencies, changing persistence, cloud servic
 - During: small increments, app stays buildable, tests written with the code, no drive-by refactors, follow existing conventions.
 - After: build, run tests, check warnings, then report what was done, what was verified and what is outstanding. If something could not be built or run, say so. No mocks hiding failures.
 - Keep documents true to the implementation. Do not describe planned work as done.
+- Preserve existing user data and behaviour unless the task is to change them.
+- Keep blocking I/O off the main actor. Bound every read of external feeds, images and imported files (size, count, time).
+- For changes to storage, async work or release scripts, check the failure paths: migration from older data, cancellation, retry and partial failure.
+- Every bug fix gets a focused regression test where practical.
+- Report which checks ran and their results, and what remains unverified. Run `./scripts/verify.sh` (or `/verify`) before merging.
 
 ## Commands
 
 ```sh
+./scripts/verify.sh                         # what CI runs: package tests and a fresh Release compile
+./scripts/verify.sh --migrations            # also upgrade tests and a check that no shipped migration changed
+./scripts/verify.sh --packaging             # also builds the DMG and inspects it (no signing or publishing)
 cd Packages/CraftPeepKit && swift test                                   # all package tests
 cd Packages/CraftPeepKit && CRAFTPEEP_LIVE=1 swift test --filter LiveSmokeTests        # real network, checks the catalogue
 cd Packages/CraftPeepKit && CRAFTPEEP_LIVE=1 swift test --filter LiveEvaluationTests   # real network, prints clusters and ranking

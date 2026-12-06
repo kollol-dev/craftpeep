@@ -279,6 +279,15 @@ public final class AppDatabase: Sendable {
             try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN placements TEXT NOT NULL DEFAULT '{}'")
         }
 
+        migrator.registerMigration("v15-widget-layer") { db in
+            // Whether a widget sits on the desktop or floats on top, and whether clicks pass through it.
+            try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN layer TEXT NOT NULL DEFAULT 'desktop'")
+            try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN click_through INTEGER NOT NULL DEFAULT 0")
+        }
+        migrator.registerMigration("v16-widget-docked") { db in
+            // The edge a widget is docked to ("left" or "right"), or null when it is on screen.
+            try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN docked TEXT")
+        }
         return migrator
     }
 }

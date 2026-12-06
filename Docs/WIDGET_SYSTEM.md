@@ -98,9 +98,25 @@ Every template must define all five states. `stale` is shown when the newest und
 |---|---|---|
 | In-app preview and gallery | SwiftUI view in the main window | MVP |
 | Desktop | One borderless `NSPanel` per widget at desktop level, SwiftUI hosted inside, position persisted per display | MVP (one widget type) |
-| Floating / always on top | Same panel at floating level | M7 |
+| Floating / always on top | Same panel at floating level with `fullScreenAuxiliary`; optional click-through that fades the widget as the pointer nears | 0.4 (Keep on Top) |
 | Menu bar Pulse | Purpose-built view, not a generic widget host | MVP |
 | System widgets (WidgetKit) | Separate extension reading a shared container; timeline-driven, refresh budget set by the system | Later |
+
+### Canvas
+
+- **Snapping.** A widget settles once the mouse is up and it has stopped moving, never during a drag. It is kept on its display, pulled onto screen edges and neighbouring widgets' edges within 12 pt, and kept 12 pt from other widgets. If it was dropped on another widget it moves to the nearest free spot; if the display has no free spot big enough, it stays where it was dropped.
+- **Arrange** lays each display's widgets out in columns from the top-right corner, keeping the order they sat in. **Undo Arrange** restores the positions from before the last Arrange; dragging any widget forgets them.
+- **Lock Widget Positions** and **Hide All Widgets** apply to every widget and are remembered between launches (preferences, not the database).
+- **Keep on Top** and **Click Through** are per widget (schema v15). Click Through is only available on top. The pointer is polled ten times a second while some widget lets clicks through, so no Accessibility or Input Monitoring permission is needed. A click-through widget cannot be right-clicked, so it is turned off from the Widgets menu, the menu bar popover or Settings → Widgets.
+- **Docking** (schema v16). A widget let go more than half past the left or right edge of its display, or flicked towards that edge (faster than 1,500 pt/s sideways over the last 0.12 s of the drag) from the outer third of the display, slides off and leaves a 14 × 72 pt tab level with where it was. Clicking the tab slides it back to its stored position. Edges that border another display never dock, and widgets shown on every display are never docked. Docking is also in the widget's right-click menu (Dock to Edge), and Widgets → Docked Widgets brings any of them back if a tab is behind a window.
+- **Pop-in.** Widgets that come on screen (at launch, Show All, a new desktop, Reset) appear one after another, 70 ms apart, top-right first: each fades in over 0.28 s and rises 10 pt. With Reduce Motion on they only fade. Arrange waits until they have finished.
+- **Desktops.** Widgets → Desktops switches to a whole set of widgets in one step. Three starters ship with the app (Morning Brief, Developer, Minimal); they name bundled widgets only, carry no positions, and are arranged on the main display. Save This Desktop writes the current widgets to `Desktops/<name>.craftpeeplayout` in Application Support (names are trimmed, stripped of `/`, `:` and control characters, and cut to 60 characters); Delete Desktop moves the file to the Trash. Every switch goes through the layout file checks below and keeps the widgets it replaces for Restore Previous Widgets.
+- **Reset Widgets** clears every widget's position, per-display placements and dock, turns off Click Through, unlocks and shows them, recreates their windows and arranges them. Settings, sizes and looks are kept, and the layout before is kept for Restore Previous Widgets; if it cannot be written, nothing is reset.
+- The commands live in each widget's right-click menu, a Widgets menu in the menu bar and the menu bar item's popover.
+
+### Layout files
+
+Export Widget Layout writes a `.craftpeeplayout` JSON file: per widget, its id, settings, size, style, colour, displays, position, per-display placements, layer and click-through. Settings declared `secret` are never written. Import treats the file as untrusted: read off the main actor and at most 1 MB, at most 50 widgets, a known format and version; settings kept only if the widget declares them with that type (numbers clamped to the declared range, strings cut to 1,000 characters, secrets dropped); unknown sizes, displays and layers fall back to defaults; coordinates must be finite and within ±100,000; widgets this version does not ship are skipped and named. The user sees what will be added and chooses Replace or Add. Replacing first writes the current widgets to `previous-widgets.craftpeeplayout` in Application Support, and replaces nothing if that fails; Restore Previous Widgets swaps them back.
 
 Desktop panels and WidgetKit widgets are different things with different limits. The same spec can feed both because rendering is a pure function of view model and size, but WidgetKit cannot update live and cannot run our observers. Nothing in the UI should call the desktop panels "system widgets".
 

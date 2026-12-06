@@ -1,5 +1,6 @@
 import AI
 import AppKit
+import DesktopLayout
 import Domain
 import Foundation
 import Images
@@ -124,6 +125,15 @@ final class AppModel {
     private(set) var gallery: [WidgetDefinition] = []
     private(set) var galleryPreviews: [String: DesktopWidgetState] = [:]
     private var widgetStoryIDs: [String: Int64] = [:]
+    /// Whether widgets can be dragged. Remembered between launches.
+    private(set) var widgetsLocked = UserDefaults.standard.bool(forKey: "widgets.locked")
+    /// Whether widgets are hidden from the desktop. Remembered between launches.
+    private(set) var widgetsHidden = UserDefaults.standard.bool(forKey: "widgets.hidden")
+    private(set) var canUndoArrange = false
+    /// True when a replaced set of widgets was kept and Restore Previous Widgets can bring it back.
+    private(set) var hasPreviousWidgetLayout = false
+    /// Desktops the user has saved, by name, alphabetically.
+    private(set) var savedDesktops: [String] = []
 
     // Widget builder (AI). A suggestion waits here until the user accepts or discards it.
     private(set) var widgetSuggestion: WidgetSuggestion?
@@ -928,6 +938,11 @@ final class AppModel {
         }
         widgets = items
         widgetStoryIDs = links
+        widgetController.locked = widgetsLocked
+        widgetController.hidden = widgetsHidden
+        widgetController.onUndoArrangeChange = { [weak self] available in self?.canUndoArrange = available }
+        hasPreviousWidgetLayout = previousLayoutURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        if savedDesktops.isEmpty { loadSavedDesktops() }
         widgetController.sync(model: self, items: items)
     }
 
@@ -1002,6 +1017,207 @@ final class AppModel {
                 $0.y = point[1]
             }
         }
+    }
+
+    /// Floats a widget above other windows, or returns it to the desktop. Leaving the top also ends
+    /// Click Through, which only makes sense there.
+    func setWidgetKeepsOnTop(_ id: String, _ onTop: Bool) async {
+        await updateWidget(id, refresh: false) { instance in
+            instance.layer = onTop ? "top" : "desktop"
+            if !onTop { instance.clickThrough = false }
+        }
+        widgetController.sync(model: self, items: widgets)
+    }
+
+    func setWidgetClicksThrough(_ id: String, _ through: Bool) async {
+        await updateWidget(id, refresh: false) { instance in
+            instance.clickThrough = through && instance.layer == "top"
+        }
+        widgetController.sync(model: self, items: widgets)
+    }
+
+    // MARK: Widget layout files
+
+    /// Where the widgets replaced by the last import are kept, for Restore Previous Widgets.
+    private var previousLayoutURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("CraftPeep/previous-widgets.\(WidgetLayoutFile.fileExtension)")
+    }
+
+    /// The widgets on the desktop as a layout file. Secret settings are left out.
+    func widgetLayoutData() throws -> Data {
+        try WidgetLayoutFile.export(widgets.map(\.instance), definitions: gallery)
+    }
+
+    /// Checks a layout file without changing anything.
+    func planWidgetImport(_ data: Data) throws(WidgetLayoutFile.ImportError) -> WidgetLayoutFile.ImportPlan {
+        try WidgetLayoutFile.plan(importing: data, definitions: gallery)
+    }
+
+    /// Adds a checked layout's widgets, or replaces the current ones with them. Replacing first keeps the
+    /// current widgets in a file; if that cannot be written, nothing is replaced.
+    func applyWidgetImport(_ plan: WidgetLayoutFile.ImportPlan, replacing: Bool) async throws {
+        guard let services else { return }
+        if replacing {
+            guard let url = previousLayoutURL else { throw CocoaError(.fileNoSuchFile) }
+            let current = try widgetLayoutData()
+            try await Task.detached {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try current.write(to: url, options: .atomic)
+            }.value
+            for item in widgets { try await services.widgetInstances.delete(instanceID: item.id) }
+        }
+        for instance in plan.instances { try await services.widgetInstances.save(instance) }
+        setWidgetsHidden(false)
+        await refreshWidgets()
+    }
+
+    /// Brings back the widgets the last import replaced, keeping the present ones in their place so the
+    /// restore can itself be undone the same way.
+    func restorePreviousWidgetLayout() async throws {
+        guard let url = previousLayoutURL else { return }
+        let data = try await Self.readBounded(url, limit: WidgetLayoutFile.maximumBytes)
+        try await applyWidgetImport(try planWidgetImport(data), replacing: true)
+    }
+
+    /// For widgets that have got into a mess: every widget comes back onto the main display, undocked,
+    /// shown, unlocked and with Click Through off, and is then arranged. The layout before is kept for
+    /// Restore Previous Widgets; if it cannot be kept, nothing is reset.
+    func resetWidgets() async throws {
+        guard let services, let url = previousLayoutURL else { return }
+        let current = try widgetLayoutData()
+        try await Task.detached {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try current.write(to: url, options: .atomic)
+        }.value
+        for item in widgets {
+            var instance = item.instance
+            instance.x = nil
+            instance.y = nil
+            instance.placements = [:]
+            instance.docked = nil
+            instance.clickThrough = false
+            try await services.widgetInstances.save(instance)
+        }
+        setWidgetsLocked(false)
+        setWidgetsHidden(false)
+        widgetController.removeAllWindows()
+        await refreshWidgets()
+        await arrangeWidgets()
+    }
+
+    // MARK: Desktops
+
+    private var desktopsDirectory: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("CraftPeep/Desktops", isDirectory: true)
+    }
+
+    private func desktopURL(_ name: String) -> URL? {
+        desktopsDirectory?.appendingPathComponent("\(name).\(WidgetLayoutFile.fileExtension)")
+    }
+
+    func loadSavedDesktops() {
+        guard let directory = desktopsDirectory,
+              let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
+            savedDesktops = []
+            return
+        }
+        savedDesktops = files
+            .filter { $0.pathExtension == WidgetLayoutFile.fileExtension }
+            .map { $0.deletingPathExtension().lastPathComponent }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// Saves the widgets on the desktop under a name. Returns the name used, or nil if nothing usable was given.
+    func saveDesktop(named name: String) async throws -> String? {
+        guard let clean = DesktopName.sanitized(name), let url = desktopURL(clean) else { return nil }
+        let data = try widgetLayoutData()
+        try await Task.detached {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+        }.value
+        loadSavedDesktops()
+        return clean
+    }
+
+    /// Replaces the widgets with a saved desktop. The current ones are kept for Restore Previous Widgets.
+    func switchToDesktop(named name: String) async throws {
+        guard let url = desktopURL(name) else { return }
+        try await switchDesktop(to: try await Self.readBounded(url, limit: WidgetLayoutFile.maximumBytes))
+    }
+
+    func switchToStarter(_ starter: StarterDesktops.Starter) async throws {
+        try await switchDesktop(to: try starter.layoutData())
+    }
+
+    private func switchDesktop(to data: Data) async throws {
+        let plan = try planWidgetImport(data)
+        try await applyWidgetImport(plan, replacing: true)
+        // A desktop with no positions (the starters) is laid out on the main display.
+        if plan.instances.allSatisfy({ $0.x == nil && $0.y == nil && $0.docked == nil }) {
+            await arrangeWidgets()
+        }
+    }
+
+    /// Moves a saved desktop to the Trash.
+    func deleteDesktop(named name: String) async throws {
+        guard let url = desktopURL(name) else { return }
+        try await Task.detached { try FileManager.default.trashItem(at: url, resultingItemURL: nil) }.value
+        loadSavedDesktops()
+    }
+
+    /// Reads at most `limit` + 1 bytes, off the main actor, so an oversized file is refused as too large
+    /// rather than read whole.
+    nonisolated static func readBounded(_ url: URL, limit: Int) async throws -> Data {
+        try await Task.detached {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            return try handle.read(upToCount: limit + 1) ?? Data()
+        }.value
+    }
+
+    /// Called when a widget has been flicked off an edge: remembered as docked, with where it comes back to.
+    func widgetDocked(_ id: String, side: DockSide, home: CGPoint) async {
+        await updateWidget(id, refresh: false) { instance in
+            instance.docked = side.rawValue
+            instance.x = Double(home.x)
+            instance.y = Double(home.y)
+        }
+        widgetController.sync(model: self, items: widgets)
+    }
+
+    func dockWidget(_ id: String, side: DockSide) async {
+        await widgetController.dock(id, side: side)
+    }
+
+    /// Brings a docked widget back from the edge to where it was.
+    func undockWidget(_ id: String) async {
+        await updateWidget(id, refresh: false) { $0.docked = nil }
+        widgetController.sync(model: self, items: widgets)
+    }
+
+    /// Lays the widgets on each display out in a grid from its top-right corner.
+    func arrangeWidgets() async {
+        widgetController.hidden = false
+        setWidgetsHidden(false)
+        await widgetController.arrange()
+    }
+
+    func undoArrangeWidgets() async {
+        await widgetController.undoArrange()
+    }
+
+    func setWidgetsLocked(_ locked: Bool) {
+        widgetsLocked = locked
+        UserDefaults.standard.set(locked, forKey: "widgets.locked")
+        widgetController.locked = locked
+    }
+
+    func setWidgetsHidden(_ hidden: Bool) {
+        widgetsHidden = hidden
+        UserDefaults.standard.set(hidden, forKey: "widgets.hidden")
+        widgetController.hidden = hidden
     }
 
     /// Shows a widget on every connected display, or only where the user put it.
