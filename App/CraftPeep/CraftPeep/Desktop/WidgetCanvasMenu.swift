@@ -47,6 +47,8 @@ struct WidgetCanvasMenu: View {
             model.setWidgetsHidden(!model.widgetsHidden)
         }
         .disabled(model.widgets.isEmpty)
+        Button("Reset Widgets…") { WidgetLayoutPanels.reset(model: model) }
+            .disabled(model.widgets.isEmpty)
         Divider()
         Button("Export Widget Layout…") { WidgetLayoutPanels.export(model: model) }
             .disabled(model.widgets.isEmpty)

@@ -1080,6 +1080,32 @@ final class AppModel {
         try await applyWidgetImport(try planWidgetImport(data), replacing: true)
     }
 
+    /// For widgets that have got into a mess: every widget comes back onto the main display, undocked,
+    /// shown, unlocked and with Click Through off, and is then arranged. The layout before is kept for
+    /// Restore Previous Widgets; if it cannot be kept, nothing is reset.
+    func resetWidgets() async throws {
+        guard let services, let url = previousLayoutURL else { return }
+        let current = try widgetLayoutData()
+        try await Task.detached {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try current.write(to: url, options: .atomic)
+        }.value
+        for item in widgets {
+            var instance = item.instance
+            instance.x = nil
+            instance.y = nil
+            instance.placements = [:]
+            instance.docked = nil
+            instance.clickThrough = false
+            try await services.widgetInstances.save(instance)
+        }
+        setWidgetsLocked(false)
+        setWidgetsHidden(false)
+        widgetController.removeAllWindows()
+        await refreshWidgets()
+        await arrangeWidgets()
+    }
+
     // MARK: Desktops
 
     private var desktopsDirectory: URL? {
@@ -1130,7 +1156,6 @@ final class AppModel {
         try await applyWidgetImport(plan, replacing: true)
         // A desktop with no positions (the starters) is laid out on the main display.
         if plan.instances.allSatisfy({ $0.x == nil && $0.y == nil && $0.docked == nil }) {
-            try? await Task.sleep(for: .milliseconds(400))
             await arrangeWidgets()
         }
     }

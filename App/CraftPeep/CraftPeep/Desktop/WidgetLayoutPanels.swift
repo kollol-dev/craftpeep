@@ -100,6 +100,21 @@ enum WidgetLayoutPanels {
         report("CraftPeep could not switch desktops.", detail: "Your widgets are unchanged. \(detail)")
     }
 
+    static func reset(model: AppModel) {
+        let alert = NSAlert()
+        alert.messageText = "Reset all widgets?"
+        alert.informativeText = "Every widget comes back onto the main display and is lined up from the top-right corner. Docked and hidden widgets are shown, positions are unlocked and Click Through is turned off. Settings and looks are kept, and Restore Previous Widgets puts everything back as it was."
+        alert.addButton(withTitle: "Reset Widgets")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task {
+            do { try await model.resetWidgets() } catch {
+                report("CraftPeep could not reset the widgets.", detail: "Nothing was changed. \(error.localizedDescription)")
+            }
+        }
+    }
+
     static func saveDesktop(model: AppModel) {
         let alert = NSAlert()
         alert.messageText = "Save this desktop"

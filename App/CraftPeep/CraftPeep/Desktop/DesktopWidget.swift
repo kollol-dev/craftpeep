@@ -397,6 +397,20 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
         return tab
     }
 
+    /// Takes every widget window and tab off screen and forgets them, so the next sync places each one
+    /// afresh. Used by Reset Widgets.
+    func removeAllWindows() {
+        for task in settleTasks.values { task.cancel() }
+        settleTasks = [:]
+        for panel in panels.values { panel.orderOut(nil) }
+        for tab in tabs.values { tab.orderOut(nil) }
+        panels = [:]
+        sizes = [:]
+        tabs = [:]
+        moveSamples = [:]
+        beforeArrange = [:]
+    }
+
     /// Docks a widget from its menu, as a flick would.
     func dock(_ instanceID: String, side: DockSide) async {
         let key = PanelKey(instanceID: instanceID, display: nil)
@@ -564,6 +578,10 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
 
     /// Lays every display's widgets out in a grid from its top-right corner, remembering where they were.
     func arrange() async {
+        // Widgets still popping in would be moved back to where they were appearing; let them finish.
+        for _ in 0..<40 where !revealing.isEmpty {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
         var before: [PanelKey: NSPoint] = [:]
         var moves: [(PanelKey, NSPanel, NSPoint)] = []
         let visible = panels.filter { $0.value.isVisible }
