@@ -2,7 +2,11 @@
 
 Significant changes, newest first.
 
-## Unreleased
+## 0.5.1 — 6 December 2026
+
+### Fixed
+
+- With an API key saved, CraftPeep could freeze at launch until you answered a Keychain permission prompt, for example after an update. Checking which keys are saved no longer reads them, and Keychain work no longer holds up the app. macOS may still ask the first time a key is actually used.
 
 ### Added
 
