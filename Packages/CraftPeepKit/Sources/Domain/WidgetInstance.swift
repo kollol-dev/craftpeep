@@ -46,13 +46,21 @@ public struct WidgetInstance: Sendable, Equatable, Identifiable {
     public var displays: String
     /// Bottom-left corner of each copy when shown on all displays, keyed by the display's identifier.
     public var placements: [String: [Double]]
+    /// "desktop" sits just above the desktop icons; "top" floats above other windows and full-screen apps.
+    public var layer: String
+    /// Only for widgets on top: clicks pass through to the window behind, and the widget fades as the
+    /// pointer comes near.
+    public var clickThrough: Bool
     public var createdAt: Date
 
     public init(
         id: String, widgetID: String, settings: [String: WidgetSettingValue] = [:], size: String = "medium",
         x: Double? = nil, y: Double? = nil, style: String = "automatic", tint: String = "blue",
-        displays: String = "one", placements: [String: [Double]] = [:], createdAt: Date
+        displays: String = "one", placements: [String: [Double]] = [:], layer: String = "desktop",
+        clickThrough: Bool = false, createdAt: Date
     ) {
+        self.layer = layer
+        self.clickThrough = clickThrough
         self.displays = displays
         self.placements = placements
         self.style = style

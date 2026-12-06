@@ -24,6 +24,9 @@ struct DesktopWidgetItem: Identifiable, Equatable {
 
     var id: String { instance.id }
     var size: WidgetSize { WidgetSize(rawValue: instance.size) ?? .medium }
+    var keepsOnTop: Bool { instance.layer == "top" }
+    /// Click Through applies only to a widget kept on top; on the desktop it would just be unreachable.
+    var clicksThrough: Bool { keepsOnTop && instance.clickThrough }
     var appearance: WidgetAppearance { WidgetAppearance(instance) }
 }
 
@@ -201,6 +204,9 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
 
     var canUndoArrange: Bool { !beforeArrange.isEmpty }
 
+    /// Watches the pointer while any widget lets clicks through, to fade that widget as it comes near.
+    private var fadeTimer: Timer?
+
     func sync(model: AppModel, items: [DesktopWidgetItem]) {
         self.model = model
         lastItems = items
@@ -244,6 +250,54 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
                 if !hidden { panel.orderFront(nil) }
             }
             sizes[key] = item.size
+            if let panel = panels[key] { applyLayer(of: item, to: panel) }
+        }
+        updateFadeTimer()
+    }
+
+    /// Desktop widgets sit just above the desktop icons; widgets kept on top float above other windows,
+    /// including full-screen apps, on every Space.
+    private func applyLayer(of item: DesktopWidgetItem, to panel: NSPanel) {
+        if item.keepsOnTop {
+            panel.level = .floating
+            panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        } else {
+            panel.level = Self.desktopLevel
+            panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        }
+        panel.ignoresMouseEvents = item.clicksThrough
+        if !item.clicksThrough { panel.alphaValue = 1 }
+    }
+
+    private static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+
+    /// Polls the pointer ten times a second, only while some widget lets clicks through. Needs no
+    /// permission, unlike watching mouse events system-wide.
+    private func updateFadeTimer() {
+        let throughKeys = Set(lastItems.filter(\.clicksThrough).map(\.id))
+        guard !throughKeys.isEmpty else {
+            fadeTimer?.invalidate()
+            fadeTimer = nil
+            return
+        }
+        guard fadeTimer == nil else { return }
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.fadeNearPointer() }
+        }
+    }
+
+    private func fadeNearPointer() {
+        let pointer = NSEvent.mouseLocation
+        let through = Set(lastItems.filter(\.clicksThrough).map(\.id))
+        for (key, panel) in panels where through.contains(key.instanceID) {
+            let near = panel.frame.insetBy(dx: -24, dy: -24).contains(pointer)
+            let target: CGFloat = near ? 0.12 : 1
+            if abs(panel.alphaValue - target) > 0.01 {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.18
+                    panel.animator().alphaValue = target
+                }
+            }
         }
     }
 
@@ -267,9 +321,8 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
         panel.isReleasedWhenClosed = false
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         // On every Space, left alone by Mission Control, and not part of window cycling.
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        applyLayer(of: item, to: panel)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -465,6 +518,16 @@ struct DesktopWidgetView: View {
                         ))
                     }
                 }
+                Toggle("Keep on Top", isOn: Binding(
+                    get: { item?.keepsOnTop == true },
+                    set: { on in Task { await model.setWidgetKeepsOnTop(instanceID, on) } }
+                ))
+                Toggle("Click Through", isOn: Binding(
+                    get: { item?.clicksThrough == true },
+                    set: { on in Task { await model.setWidgetClicksThrough(instanceID, on) } }
+                ))
+                .disabled(item?.keepsOnTop != true)
+                .help("Clicks reach the window behind, and the widget fades as the pointer comes near. Turn it off from the Widgets menu.")
                 Button("Widget Settings…") { showSettings() }
                 Divider()
                 WidgetCanvasMenu(model: model)

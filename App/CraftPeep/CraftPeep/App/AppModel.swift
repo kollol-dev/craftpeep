@@ -1012,6 +1012,23 @@ final class AppModel {
         }
     }
 
+    /// Floats a widget above other windows, or returns it to the desktop. Leaving the top also ends
+    /// Click Through, which only makes sense there.
+    func setWidgetKeepsOnTop(_ id: String, _ onTop: Bool) async {
+        await updateWidget(id, refresh: false) { instance in
+            instance.layer = onTop ? "top" : "desktop"
+            if !onTop { instance.clickThrough = false }
+        }
+        widgetController.sync(model: self, items: widgets)
+    }
+
+    func setWidgetClicksThrough(_ id: String, _ through: Bool) async {
+        await updateWidget(id, refresh: false) { instance in
+            instance.clickThrough = through && instance.layer == "top"
+        }
+        widgetController.sync(model: self, items: widgets)
+    }
+
     /// Lays the widgets on each display out in a grid from its top-right corner.
     func arrangeWidgets() async {
         widgetController.hidden = false

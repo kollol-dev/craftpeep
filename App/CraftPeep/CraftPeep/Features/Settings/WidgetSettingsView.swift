@@ -209,6 +209,16 @@ private struct WidgetInstanceRow: View {
             )) {
                 ForEach(WidgetStyle.allCases) { Text($0.label).tag($0) }
             }
+            Toggle("Keep on Top", isOn: Binding(
+                get: { item.keepsOnTop },
+                set: { on in Task { await model.setWidgetKeepsOnTop(item.id, on) } }
+            ))
+            Toggle("Click Through", isOn: Binding(
+                get: { item.clicksThrough },
+                set: { on in Task { await model.setWidgetClicksThrough(item.id, on) } }
+            ))
+            .disabled(!item.keepsOnTop)
+            .help("Clicks reach the window behind, and the widget fades as the pointer comes near.")
             LabeledContent("Colour") {
                 TintPicker(selection: item.appearance.tint) { tint in
                     Task { await model.setWidgetAppearance(item.id, tint: tint) }

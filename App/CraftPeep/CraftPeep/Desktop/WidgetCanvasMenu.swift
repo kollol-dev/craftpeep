@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetSpec
 
 /// The commands that act on all desktop widgets at once. The same items appear in a widget's right-click
 /// menu, the Widgets menu in the menu bar and the menu bar item's popover.
@@ -19,5 +20,17 @@ struct WidgetCanvasMenu: View {
             model.setWidgetsHidden(!model.widgetsHidden)
         }
         .disabled(model.widgets.isEmpty)
+        // A widget that lets clicks through cannot be right-clicked, so this is where it is turned off.
+        let through = model.widgets.filter(\.clicksThrough)
+        if !through.isEmpty {
+            Divider()
+            Menu("Click Through") {
+                ForEach(through) { item in
+                    Button("Stop for \(item.definition.name)") {
+                        Task { await model.setWidgetClicksThrough(item.id, false) }
+                    }
+                }
+            }
+        }
     }
 }

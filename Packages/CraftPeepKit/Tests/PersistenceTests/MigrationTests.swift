@@ -82,5 +82,22 @@ import Testing
         #expect(widget.x == 120 && widget.y == 340.5)
         #expect(widget.style == "automatic" && widget.tint == "blue")
         #expect(widget.displays == "one" && widget.placements.isEmpty)
+        #expect(widget.layer == "desktop" && !widget.clickThrough)
+    }
+
+    @Test func aVersionFourteenWidgetKeepsEverythingAndStaysOnTheDesktop() async throws {
+        let (directory, file) = try oldDatabase(upTo: "v14-widget-displays") { db in
+            try db.execute(sql: """
+                INSERT INTO widget_instance (id, widget_id, settings, size, x, y, created_at, style, tint, displays, placements)
+                VALUES ('w1', 'com.craftpeep.app-usage', '{}', 'small', 40, 60, ?, 'tinted', 'orange', 'all', '{"A":[1,2]}');
+                """, arguments: [retrieved])
+        }
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let widget = try #require(try await GRDBWidgetInstanceRepository(database: AppDatabase(url: file)).allInstances().first)
+        #expect(widget.size == "small" && widget.x == 40 && widget.y == 60)
+        #expect(widget.style == "tinted" && widget.tint == "orange")
+        #expect(widget.displays == "all" && widget.placements == ["A": [1, 2]])
+        #expect(widget.layer == "desktop" && !widget.clickThrough)
     }
 }
