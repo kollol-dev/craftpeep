@@ -9,7 +9,7 @@ let package = Package(
             name: "CraftPeepKit",
             targets: [
                 "Domain", "Persistence", "Ingestion", "Intelligence", "AI", "WidgetBuilder",
-                "WidgetSpec", "WidgetExpr", "WidgetRuntime", "WidgetRender", "Images"
+                "WidgetSpec", "WidgetExpr", "WidgetRuntime", "WidgetRender", "Images", "DesktopLayout"
             ]
         )
     ],
@@ -44,6 +44,8 @@ let package = Package(
         ),
         .target(name: "WidgetRender", dependencies: ["WidgetSpec", "WidgetExpr"]),
         .target(name: "WidgetBuilder", dependencies: ["AI", "WidgetSpec", "Domain"]),
+        .target(name: "DesktopLayout", dependencies: ["Domain", "WidgetSpec"]),
+        .testTarget(name: "DesktopLayoutTests", dependencies: ["DesktopLayout", "Domain", "WidgetSpec"]),
         .testTarget(name: "WidgetExprTests", dependencies: ["WidgetExpr"]),
         .testTarget(name: "WidgetSpecTests", dependencies: ["WidgetSpec"]),
         .testTarget(
