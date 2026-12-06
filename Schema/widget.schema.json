@@ -18,6 +18,12 @@
     "description": { "type": "string", "maxLength": 300 },
     "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
     "author": { "type": "string" },
+    "symbol": { "type": "string", "description": "SF Symbol name shown beside the widget's title." },
+    "glance": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Text template for the menu bar, e.g. \"{{ data.usage.memoryText }}\". Rendered as plain text and cut to 24 characters."
+    },
     "sizes": {
       "type": "array",
       "items": { "enum": ["small", "medium", "large"] },

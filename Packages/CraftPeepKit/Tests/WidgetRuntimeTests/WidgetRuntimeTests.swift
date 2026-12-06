@@ -663,3 +663,36 @@ struct FakeUsage: WidgetUsageSource {
         #expect(texts(medium.root).contains("280 MB – 310 MB"))
     }
 }
+
+@Suite struct GlanceTests {
+    @Test func appUsageShowsItsMemoryAndTheNewsListItsUnreadCount() async throws {
+        let all = try BundledWidgets.all()
+        let usage = try #require(all.first { $0.id == "com.craftpeep.app-usage" })
+        let usageSnapshot = await WidgetRuntime.resolve(usage, source: FakeStories([]), usage: FakeUsage(), subjects: subjects, now: now)
+        #expect(WidgetRuntime.glance(for: usage, scope: usageSnapshot.scope, now: now) == "300 MB")
+
+        let news = try BundledWidgets.newsList()
+        let stories = FakeStories([story(1, "One"), story(2, "Two", read: true), story(3, "Three")])
+        let newsSnapshot = await WidgetRuntime.resolve(news, source: stories, subjects: subjects, now: now)
+        #expect(WidgetRuntime.glance(for: news, scope: newsSnapshot.scope, now: now) == "2 unread")
+    }
+
+    @Test func aWidgetWithoutAGlanceShowsOnlyItsSymbol() throws {
+        let topStory = try #require(try BundledWidgets.all().first { $0.id == "com.craftpeep.top-story" })
+        #expect(WidgetRuntime.glance(for: topStory, scope: ExprScope([:]), now: now) == nil)
+    }
+
+    @Test func aGlanceIsOneShortLineAndNeverAnError() throws {
+        func glance(_ template: String, _ variables: [String: ExprValue] = [:]) throws -> String? {
+            let definition = try WidgetSpecLoader.decode(Data("""
+                {"spec":"0.2","id":"com.test.glance","name":"Test","version":"1.0.0","glance":\(String(reflecting: template)),"view":{"default":{"type":"text","text":"x"}}}
+                """.utf8))
+            return WidgetRuntime.glance(for: definition, scope: ExprScope(variables), now: now)
+        }
+        #expect(try glance("{{ title }}", ["title": .string("Line one\nline two")]) == "Line one line two")
+        #expect(try glance(String(repeating: "x", count: 40))?.count == WidgetRuntime.glanceLimit)
+        #expect(try glance(String(repeating: "x", count: 40))?.hasSuffix("…") == true)
+        #expect(try glance("   ") == nil)
+        #expect(try glance("{{ count(3) }}") == nil)   // fails to evaluate: nothing, not an error message
+    }
+}

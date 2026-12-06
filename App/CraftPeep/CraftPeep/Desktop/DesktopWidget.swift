@@ -21,6 +21,8 @@ struct DesktopWidgetItem: Identifiable, Equatable {
     var instance: WidgetInstance
     let definition: WidgetDefinition
     var state: DesktopWidgetState
+    /// The short text for the menu bar, if the widget declares one.
+    var glance: String? = nil
 
     var id: String { instance.id }
     var size: WidgetSize { WidgetSize(rawValue: instance.size) ?? .medium }
@@ -782,6 +784,18 @@ struct DesktopWidgetView: View {
                             set: { if $0 { Task { await model.setWidgetTextSize(instanceID, textSize) } } }
                         ))
                     }
+                }
+                Toggle("Show in Menu Bar", isOn: Binding(
+                    get: { item?.instance.inMenuBar == true },
+                    set: { on in Task { await model.setWidgetInMenuBar(instanceID, on) } }
+                ))
+                .disabled(!model.canShowWidget(instanceID, inMenuBar: true))
+                if model.hasNotch {
+                    Toggle("Show in Notch", isOn: Binding(
+                        get: { item?.instance.inNotch == true },
+                        set: { on in Task { await model.setWidgetInNotch(instanceID, on) } }
+                    ))
+                    .disabled(!model.canShowWidget(instanceID, inMenuBar: false))
                 }
                 Toggle("Keep on Top", isOn: Binding(
                     get: { item?.keepsOnTop == true },

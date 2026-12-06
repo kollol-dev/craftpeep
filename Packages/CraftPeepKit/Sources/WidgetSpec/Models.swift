@@ -96,13 +96,16 @@ public struct WidgetDefinition: Codable, Sendable, Equatable {
     public let permissions: WidgetPermissions?
     public let settings: [WidgetSetting]?
     public let data: [String: WidgetDataSource]?
+    /// A short text template for the menu bar, such as "{{ data.usage.memoryText }}". Optional; without it
+    /// the menu bar shows only the symbol.
+    public let glance: String?
     /// Component tree per size. "default" is the fallback.
     public let view: [String: WidgetComponent]
 
     enum CodingKeys: String, CodingKey {
         case schema = "$schema"
         case spec, id, name, description, version, author, symbol
-        case sizes, platforms, permissions, settings, data, view
+        case sizes, platforms, permissions, settings, data, glance, view
     }
 }
 

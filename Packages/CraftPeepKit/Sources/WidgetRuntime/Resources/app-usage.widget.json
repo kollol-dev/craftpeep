@@ -4,12 +4,13 @@
   "name": "App Usage",
   "symbol": "gauge.with.dots.needle.33percent",
   "description": "How much memory and disk CraftPeep is using, with a graph of memory over the last hour and buttons to free memory and clear downloaded pictures.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "sizes": [
     "small",
     "medium",
     "large"
   ],
+  "glance": "{{ data.usage.memoryText }}",
   "data": {
     "usage": {
       "type": "query",

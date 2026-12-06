@@ -132,4 +132,19 @@ import Testing
         #expect(widget.docked == "left")
         #expect(widget.textSize == "default")
     }
+
+    @Test func aVersionSeventeenWidgetKeepsItsTextSizeAndStaysOffTheMenuBarAndNotch() async throws {
+        let (directory, file) = try oldDatabase(upTo: "v17-widget-text-size") { db in
+            try db.execute(sql: """
+                INSERT INTO widget_instance (id, widget_id, settings, size, x, y, created_at, style, tint, displays, placements, layer, click_through, docked, text_size)
+                VALUES ('w1', 'com.craftpeep.app-usage', '{}', 'medium', 7, 8, ?, 'automatic', 'green', 'one', '{}', 'top', 0, NULL, 'large');
+                """, arguments: [retrieved])
+        }
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let widget = try #require(try await GRDBWidgetInstanceRepository(database: AppDatabase(url: file)).allInstances().first)
+        #expect(widget.x == 7 && widget.y == 8 && widget.tint == "green" && widget.layer == "top")
+        #expect(widget.textSize == "large")
+        #expect(!widget.inMenuBar && !widget.inNotch)
+    }
 }

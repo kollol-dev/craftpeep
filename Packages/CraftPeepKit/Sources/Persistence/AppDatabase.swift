@@ -292,6 +292,11 @@ public final class AppDatabase: Sendable {
             // How large a widget's text is drawn: "small", "default", "large" or "extra-large".
             try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN text_size TEXT NOT NULL DEFAULT 'default'")
         }
+        migrator.registerMigration("v18-widget-menu-bar-notch") { db in
+            // Whether a widget also appears as a menu bar item, and in the shelf under the notch.
+            try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN in_menu_bar INTEGER NOT NULL DEFAULT 0")
+            try db.execute(sql: "ALTER TABLE widget_instance ADD COLUMN in_notch INTEGER NOT NULL DEFAULT 0")
+        }
         return migrator
     }
 }

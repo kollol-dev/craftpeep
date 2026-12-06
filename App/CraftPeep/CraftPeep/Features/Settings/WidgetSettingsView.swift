@@ -1,3 +1,4 @@
+import DesktopLayout
 import Domain
 import SwiftUI
 import WidgetBuilder
@@ -49,6 +50,18 @@ struct WidgetSettingsView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Text("Switch on AI in the AI tab to set up a widget by describing it. You can always add one from the gallery below without AI.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if model.hasNotch {
+                Section("Notch") {
+                    Toggle("Open a shelf of widgets from the notch", isOn: Binding(
+                        get: { model.notchShelfEnabled },
+                        set: { model.setNotchShelfEnabled($0) }
+                    ))
+                    Text("Rest the pointer on the notch, or click it, to see the widgets you chose with Show in Notch. Move away and it closes. Up to \(WidgetSurfaces.notchLimit) widgets.")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -246,6 +259,20 @@ private struct WidgetInstanceRow: View {
                 set: { style in Task { await model.setWidgetAppearance(item.id, style: style) } }
             )) {
                 ForEach(WidgetStyle.allCases) { Text($0.label).tag($0) }
+            }
+            Toggle("Show in Menu Bar", isOn: Binding(
+                get: { item.instance.inMenuBar },
+                set: { on in Task { await model.setWidgetInMenuBar(item.id, on) } }
+            ))
+            .disabled(!model.canShowWidget(item.id, inMenuBar: true))
+            .help("The menu bar holds \(WidgetSurfaces.menuBarLimit) widgets. macOS hides items that do not fit, behind the notch on Macs that have one.")
+            if model.hasNotch {
+                Toggle("Show in Notch", isOn: Binding(
+                    get: { item.instance.inNotch },
+                    set: { on in Task { await model.setWidgetInNotch(item.id, on) } }
+                ))
+                .disabled(!model.canShowWidget(item.id, inMenuBar: false) || !model.notchShelfEnabled)
+                .help("The shelf under the notch holds \(WidgetSurfaces.notchLimit) widgets.")
             }
             Toggle("Keep on Top", isOn: Binding(
                 get: { item.keepsOnTop },

@@ -24,6 +24,7 @@ Files in this folder:
 | Key | Purpose |
 |---|---|
 | `spec`, `id`, `name`, `version` | Identity. `id` is reverse-DNS, `version` is semver. |
+| `glance` | Optional text template for the menu bar, for example `{{ data.usage.memoryText }}` or `{{ count(filter(data.stories, 'isRead', false)) }} unread`. Evaluated against the resolved data like any other template, joined onto one line and cut to 24 characters; a glance that fails or comes out empty shows nothing, and the menu bar shows only the symbol. |
 | `symbol` | Optional SF Symbol name (lowercase letters, digits and dots) for the header icon tile. The host draws the header (icon, title or view menu, unread count) and the footer (updated time, refresh, settings); the widget file draws only the content. |
 | `sizes`, `platforms` | Which sizes and platforms the widget supports. |
 | `permissions` | `network` hosts, `system` sources, `ai`. A widget that only uses `query` sources needs none. |

@@ -4,7 +4,7 @@
   "name": "News",
   "symbol": "newspaper.fill",
   "description": "Your top stories, the latest, saved stories or any folder, with pictures from the feeds. Scroll for more. Switch from the widget's header.",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "sizes": [
     "small",
     "medium",
@@ -31,6 +31,7 @@
       "default": true
     }
   ],
+  "glance": "{{ count(filter(data.stories, 'isRead', false)) }} unread",
   "data": {
     "stories": {
       "type": "query",

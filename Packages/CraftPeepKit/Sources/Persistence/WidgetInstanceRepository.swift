@@ -23,7 +23,7 @@ public struct GRDBWidgetInstanceRepository: WidgetInstanceRepository {
                     displays: row["displays"],
                     placements: (try? JSONDecoder().decode([String: [Double]].self, from: Data(placementsJSON.utf8))) ?? [:],
                     layer: row["layer"], clickThrough: row["click_through"], docked: row["docked"],
-                    textSize: row["text_size"],
+                    textSize: row["text_size"], inMenuBar: row["in_menu_bar"], inNotch: row["in_notch"],
                     createdAt: Date(unixSeconds: created)
                 )
             }
@@ -38,18 +38,19 @@ public struct GRDBWidgetInstanceRepository: WidgetInstanceRepository {
         try await database.writer.write { db in
             try db.execute(
                 sql: """
-                    INSERT INTO widget_instance (id, widget_id, settings, size, x, y, style, tint, displays, placements, layer, click_through, docked, text_size, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO widget_instance (id, widget_id, settings, size, x, y, style, tint, displays, placements, layer, click_through, docked, text_size, in_menu_bar, in_notch, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, size = excluded.size, x = excluded.x, y = excluded.y,
                                                   style = excluded.style, tint = excluded.tint,
                                                   displays = excluded.displays, placements = excluded.placements,
                                                   layer = excluded.layer, click_through = excluded.click_through,
-                                                  docked = excluded.docked, text_size = excluded.text_size
+                                                  docked = excluded.docked, text_size = excluded.text_size,
+                                                  in_menu_bar = excluded.in_menu_bar, in_notch = excluded.in_notch
                     """,
                 arguments: [
                     instance.id, instance.widgetID, settings, instance.size, instance.x, instance.y,
                     instance.style, instance.tint, instance.displays, placements, instance.layer, instance.clickThrough,
-                    instance.docked, instance.textSize, instance.createdAt.unixSeconds
+                    instance.docked, instance.textSize, instance.inMenuBar, instance.inNotch, instance.createdAt.unixSeconds
                 ]
             )
         }

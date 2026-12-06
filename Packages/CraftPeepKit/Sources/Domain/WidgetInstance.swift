@@ -56,6 +56,10 @@ public struct WidgetInstance: Sendable, Equatable, Identifiable {
     public var docked: String?
     /// A `WidgetTextScale` raw value: how large the widget's text is drawn.
     public var textSize: String
+    /// Also shown as a menu bar item, with the full widget in a popover.
+    public var inMenuBar: Bool
+    /// Also shown in the shelf that opens from the notch, on displays that have one.
+    public var inNotch: Bool
     public var createdAt: Date
 
     public init(
@@ -63,10 +67,12 @@ public struct WidgetInstance: Sendable, Equatable, Identifiable {
         x: Double? = nil, y: Double? = nil, style: String = "automatic", tint: String = "blue",
         displays: String = "one", placements: [String: [Double]] = [:], layer: String = "desktop",
         clickThrough: Bool = false, docked: String? = nil, textSize: String = WidgetTextScale.standard.rawValue,
-        createdAt: Date
+        inMenuBar: Bool = false, inNotch: Bool = false, createdAt: Date
     ) {
         self.docked = docked
         self.textSize = textSize
+        self.inMenuBar = inMenuBar
+        self.inNotch = inNotch
         self.layer = layer
         self.clickThrough = clickThrough
         self.displays = displays

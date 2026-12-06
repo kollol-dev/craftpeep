@@ -92,7 +92,8 @@ The brief lists seven modules. Assessed honestly:
 | Later | WidgetKit widgets, iPhone app, sync | Phase 2 and 3. |
 | Later | MCP server (read-only access to the store) | Cheap and attractive, but not before the store is stable. |
 | Not planned | Reddit ingestion via API | Terms restrict commercial use; see DATA_SOURCES.md. |
-| Not planned | Notch, lock screen, system gauges, moods, running commands, web-page widgets | Kakuchi's territory, off-mission, and incompatible with the sandbox. |
+| v0.6 | Widgets in the menu bar and a notch shelf | Owner's widget manager request (ADR-014). |
+| Not planned | Lock screen, system gauges, moods, running commands, web-page widgets | Off-mission, and incompatible with the sandbox. Web pages as a source wait for the Phase C decision record. |
 | Not planned | Full-article scraping and storage | Copyright and fragility. |
 | Not planned | Using a Claude or ChatGPT subscription through a CLI | Requires spawning external binaries; breaks the sandbox. |
 

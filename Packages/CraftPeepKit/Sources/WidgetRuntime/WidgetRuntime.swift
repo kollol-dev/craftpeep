@@ -277,6 +277,19 @@ public enum WidgetRuntime {
         let message: String
     }
 
+    /// The longest glance the menu bar shows.
+    public static let glanceLimit = 24
+
+    /// A widget's menu bar text, evaluated against what its data resolved to. Plain text on one line, cut to
+    /// `glanceLimit` characters; nil when the widget declares none, it fails to evaluate or comes out empty.
+    public static func glance(for definition: WidgetDefinition, scope: ExprScope, now: Date = Date()) -> String? {
+        guard let source = definition.glance,
+              let text = try? Template.parse(source).render(in: scope, context: ExprContext(now: now)) else { return nil }
+        let line = text.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        guard !line.isEmpty else { return nil }
+        return line.count > glanceLimit ? String(line.prefix(glanceLimit - 1)) + "…" : line
+    }
+
     static func filter(
         for dataSource: WidgetDataSource,
         scope: ExprScope,

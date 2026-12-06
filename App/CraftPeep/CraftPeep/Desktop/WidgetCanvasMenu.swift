@@ -49,6 +49,11 @@ struct WidgetCanvasMenu: View {
         .disabled(model.widgets.isEmpty)
         Button("Reset Widgets…") { WidgetLayoutPanels.reset(model: model) }
             .disabled(model.widgets.isEmpty)
+        #if DEBUG
+        // The shelf normally opens when the pointer rests on the notch; this opens it without a pointer.
+        Button("Open Notch Shelf") { model.openNotchShelf() }
+            .disabled(!model.hasNotch)
+        #endif
         Divider()
         Button("Export Widget Layout…") { WidgetLayoutPanels.export(model: model) }
             .disabled(model.widgets.isEmpty)

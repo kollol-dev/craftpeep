@@ -43,7 +43,7 @@ private func widget(_ id: String = "test.gauge", settings: String = "{}", size: 
             WidgetInstance(id: "a", widgetID: "test.gauge", settings: ["title": .string("Mine"), "count": .number(3)], size: "large",
                            x: 120, y: 340.5, style: "tinted", tint: "orange", displays: "all",
                            placements: ["DISPLAY-1": [10, 20]], layer: "top", clickThrough: true, docked: "left",
-                           textSize: "large", createdAt: now),
+                           textSize: "large", inMenuBar: true, inNotch: true, createdAt: now),
             WidgetInstance(id: "b", widgetID: "test.gauge", size: "small", createdAt: now)
         ]
         let data = try WidgetLayoutFile.export(original, definitions: [gauge])
@@ -96,6 +96,7 @@ private func widget(_ id: String = "test.gauge", settings: String = "{}", size: 
         #expect(widget.placements == ["A": [1, 2]])
         #expect(widget.docked == nil)
         #expect(widget.textSize == "default")         // absent, as in files from 0.5.0
+        #expect(!widget.inMenuBar && !widget.inNotch)  // absent, as in files from 0.5.1
     }
 
     @Test func anUnknownTextSizeIsDrawnAtTheUsualSize() throws {

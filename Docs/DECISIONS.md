@@ -83,6 +83,8 @@ ADR-001 to ADR-011 were **Accepted** by the owner on 10 November 2026. ADR-012 o
 
 **Why.** Terms risk (Reddit), off-mission and already well served by Kakuchi (system and placement features), copyright and fragility (scraping).
 
+**Amended by ADR-014 (6 December 2026):** the notch is no longer excluded. Lock-screen widgets remain excluded.
+
 **Clarified (owner, 5 December 2026).** "System-data widgets" means the Mac's own figures (CPU, RAM, battery, network). The App Usage widget shows only CraftPeep's own memory, caches and database, with buttons to clear its caches, and is allowed.
 
 ## ADR-012 Distribution: free and open source, macOS first
@@ -108,6 +110,16 @@ ADR-001 to ADR-011 were **Accepted** by the owner on 10 November 2026. ADR-012 o
 **Why.** Fetching article pages is scraping by another name (invariant 9), doubles requests to publishers and is fragile. Feed pictures cover about half of all items, enough for cards to work. Indirect references keep the widget format unable to make the app contact a host of its choosing.
 
 **Consequences.** Sources without feed pictures (Google News search feeds, Product Hunt, Hacker News) show the source's tile; cards without a picture show the excerpt instead of an empty box.
+
+## ADR-014 Widgets in the menu bar and a notch shelf
+
+**Status.** Accepted (owner approved the Phase B design, 6 December 2026).
+
+**Decision.** Any widget can also appear as a menu bar item (at most four), showing its symbol and an optional short glance, with the full widget in a popover. On displays with a notch, a shelf of up to three chosen widgets opens from the notch on hover or click. Both read the store like every other widget surface. Displays without a notch get no shelf. Lock-screen widgets stay excluded (ADR-011).
+
+**Why.** The owner asked for widgets in the menu bar and notch (widget manager, item 2). macOS reports where the notch is (`NSScreen.auxiliaryTopLeftArea` and `auxiliaryTopRightArea`), the notch itself is dead space in the menu bar, and tracking the pointer over CraftPeep's own window needs no Accessibility, Input Monitoring or screen-recording permission, so the sandbox and invariant 10 are unaffected.
+
+**Consequences.** Schema v18 adds `widget_instance.in_menu_bar` and `in_notch`. The widget spec gains an optional `glance` text template, evaluated by the existing expression engine; it is text only. Status items that do not fit are hidden by macOS behind the notch, which is why the menu bar is capped at four widgets.
 
 ## Resolved questions
 

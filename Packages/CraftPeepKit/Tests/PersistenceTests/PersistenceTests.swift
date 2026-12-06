@@ -243,6 +243,8 @@ private struct Store {
         first.clickThrough = true
         first.docked = "right"
         first.textSize = "extra-large"
+        first.inMenuBar = true
+        first.inNotch = true
         try await repository.save(first)
         #expect(try await repository.allInstances().first == first)
 

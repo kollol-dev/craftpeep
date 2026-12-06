@@ -2,6 +2,13 @@
 
 Significant changes, newest first.
 
+## Unreleased
+
+### Added
+
+- Any widget can also sit in the menu bar (Show in Menu Bar, in its right-click menu or Settings → Widgets). The item shows the widget's symbol and a short figure, such as App Usage's memory or the News list's unread count; click it to see the whole widget. Up to four.
+- On a Mac with a notch, rest the pointer on the notch or click it to open a shelf with up to three widgets you chose with Show in Notch. It closes when you move away. It can be switched off in Settings → Widgets.
+
 ## 0.5.1 — 6 December 2026
 
 ### Fixed

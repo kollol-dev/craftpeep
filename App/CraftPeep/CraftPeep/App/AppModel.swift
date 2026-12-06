@@ -121,7 +121,13 @@ final class AppModel {
     }
 
     // Desktop widgets
-    private(set) var widgets: [DesktopWidgetItem] = []
+    private(set) var widgets: [DesktopWidgetItem] = [] {
+        // The menu bar and the notch shelf show some of these widgets as well; keep them in step.
+        didSet {
+            menuBarWidgets.sync(model: self, items: widgets)
+            notchShelf.sync(model: self, items: widgets)
+        }
+    }
     private(set) var gallery: [WidgetDefinition] = []
     private(set) var galleryPreviews: [String: DesktopWidgetState] = [:]
     private var widgetStoryIDs: [String: Int64] = [:]
@@ -140,6 +146,8 @@ final class AppModel {
     private(set) var widgetBuilderMessage: String?
     private(set) var isBuildingWidget = false
     private let widgetController = DesktopWidgetController()
+    private let menuBarWidgets = MenuBarWidgetController()
+    private let notchShelf = NotchShelfController()
     let alertNotifier = AlertNotifier()
     /// Opens the main window. Captured from a view, since only views can open SwiftUI windows.
     var openMainWindow: (() -> Void)?
@@ -838,8 +846,8 @@ final class AppModel {
         }
     }
 
-    private func resolve(_ definition: WidgetDefinition, settings: [String: WidgetSettingValue], size: WidgetSize) async -> (DesktopWidgetState, [String: Int64]) {
-        guard let services else { return (.failed("CraftPeep is not running."), [:]) }
+    private func resolve(_ definition: WidgetDefinition, settings: [String: WidgetSettingValue], size: WidgetSize) async -> (DesktopWidgetState, [String: Int64], String?) {
+        guard let services else { return (.failed("CraftPeep is not running."), [:], nil) }
         let usesTopics = definition.data?.values.contains { $0.from == "topics" } == true
         let snapshot = await WidgetRuntime.resolve(
             definition,
@@ -861,23 +869,24 @@ final class AppModel {
                 }
             }
         }
+        let glance = WidgetRuntime.glance(for: definition, scope: snapshot.scope)
         let result = RenderTree.build(definition, size: size, scope: snapshot.scope)
         let usesRepositories = definition.data?.values.contains { $0.from == "repositories" } == true
         if let issue = snapshot.issues.first ?? result.issues.first {
-            return (.failed(issue), links)
+            return (.failed(issue), links, nil)
         } else if snapshot.hasNoResults {
             let message = usesTopics ? "Nothing is developing right now. A topic appears when many separate stories suddenly mention it."
                 : usesRepositories ? "No repositories match yet." : Self.emptyStoriesMessage(view: Self.view(in: snapshot))
-            return (.empty(message), links)
+            return (.empty(message), links, glance)
         } else if let root = result.root {
             var asOf = lastUpdated
             if usesRepositories {
                 let fetched = await services.github.lastSuccess()
                 asOf = fetched
             }
-            return (.ready(root, asOf: asOf, unread: Self.unreadCount(in: snapshot)), links)
+            return (.ready(root, asOf: asOf, unread: Self.unreadCount(in: snapshot)), links, glance)
         }
-        return (.failed("The widget has nothing to draw."), links)
+        return (.failed("The widget has nothing to draw."), links, nil)
     }
 
     /// The view a widget's settings ask for, such as "saved" or "folder:Trends".
@@ -932,9 +941,9 @@ final class AppModel {
             // A widget whose definition this version does not ship is skipped, not deleted.
             guard let definition = gallery.first(where: { $0.id == instance.widgetID }) else { continue }
             let size = WidgetSize(rawValue: instance.size) ?? .medium
-            let (state, found) = await resolve(definition, settings: instance.settings, size: size)
+            let (state, found, glance) = await resolve(definition, settings: instance.settings, size: size)
             links.merge(found) { first, _ in first }
-            items.append(DesktopWidgetItem(instance: instance, definition: definition, state: state))
+            items.append(DesktopWidgetItem(instance: instance, definition: definition, state: state, glance: glance))
         }
         widgets = items
         widgetStoryIDs = links
@@ -1025,6 +1034,39 @@ final class AppModel {
 
     /// Floats a widget above other windows, or returns it to the desktop. Leaving the top also ends
     /// Click Through, which only makes sense there.
+    /// Whether a widget can be turned on for the menu bar (or, with `inMenuBar` false, the notch shelf):
+    /// it is on already, or there is room.
+    func canShowWidget(_ id: String, inMenuBar: Bool) -> Bool {
+        guard let instance = widgets.first(where: { $0.id == id })?.instance else { return false }
+        if inMenuBar ? instance.inMenuBar : instance.inNotch { return true }
+        return WidgetSurfaces.hasRoom(inMenuBar: inMenuBar, among: widgets.map(\.instance))
+    }
+
+    func setWidgetInMenuBar(_ id: String, _ on: Bool) async {
+        guard !on || canShowWidget(id, inMenuBar: true) else { return }
+        await updateWidget(id, refresh: false) { $0.inMenuBar = on }
+    }
+
+    func setWidgetInNotch(_ id: String, _ on: Bool) async {
+        guard !on || canShowWidget(id, inMenuBar: false) else { return }
+        await updateWidget(id, refresh: false) { $0.inNotch = on }
+    }
+
+    /// True when some display has a notch for the shelf to open from.
+    var hasNotch: Bool { notchShelf.hasNotch }
+
+    /// Whether the notch shelf is switched on at all. Remembered between launches.
+    private(set) var notchShelfEnabled = UserDefaults.standard.object(forKey: "widgets.notchShelf") as? Bool ?? true
+
+    func setNotchShelfEnabled(_ on: Bool) {
+        notchShelfEnabled = on
+        UserDefaults.standard.set(on, forKey: "widgets.notchShelf")
+        notchShelf.sync(model: self, items: widgets)
+    }
+
+    /// Opens the notch shelf as if the pointer had rested on the notch, for checking it without a pointer.
+    func openNotchShelf() { notchShelf.open() }
+
     func setWidgetKeepsOnTop(_ id: String, _ onTop: Bool) async {
         await updateWidget(id, refresh: false) { instance in
             instance.layer = onTop ? "top" : "desktop"
@@ -1072,6 +1114,9 @@ final class AppModel {
             for item in widgets { try await services.widgetInstances.delete(instanceID: item.id) }
         }
         for instance in plan.instances { try await services.widgetInstances.save(instance) }
+        // Imported widgets may take the menu bar or notch past their limits; the oldest keep their places.
+        let all = (try? await services.widgetInstances.allInstances()) ?? []
+        for instance in WidgetSurfaces.overLimit(all) { try await services.widgetInstances.save(instance) }
         setWidgetsHidden(false)
         await refreshWidgets()
     }
@@ -1101,6 +1146,8 @@ final class AppModel {
             instance.placements = [:]
             instance.docked = nil
             instance.clickThrough = false
+            instance.inMenuBar = false
+            instance.inNotch = false
             try await services.widgetInstances.save(instance)
         }
         setWidgetsLocked(false)
@@ -1266,7 +1313,7 @@ final class AppModel {
                     widgetBuilderMessage = "The suggestion named a widget this version does not have."
                     return
                 }
-                let (preview, _) = await resolve(definition, settings: proposal.settings, size: proposal.size)
+                let (preview, _, _) = await resolve(definition, settings: proposal.settings, size: proposal.size)
                 widgetSuggestion = WidgetSuggestion(proposal: proposal, definition: definition, preview: preview, replacing: current?.id)
             }
         } catch {
@@ -1516,7 +1563,9 @@ final class AppModel {
         var items = widgets
         for index in items.indices where items[index].definition.data?.values.contains(where: { $0.from == "usage" }) == true {
             let size = WidgetSize(rawValue: items[index].instance.size) ?? .medium
-            items[index].state = await resolve(items[index].definition, settings: items[index].instance.settings, size: size).0
+            let (state, _, glance) = await resolve(items[index].definition, settings: items[index].instance.settings, size: size)
+            items[index].state = state
+            items[index].glance = glance
         }
         widgets = items
         widgetController.sync(model: self, items: items)
