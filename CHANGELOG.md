@@ -2,6 +2,12 @@
 
 Significant changes, newest first.
 
+## 0.6.4 — 6 December 2026
+
+### Fixed
+
+- Release builds no longer allow a debugger to attach to CraftPeep. Earlier releases carried the developer entitlement that permits it.
+
 ## 0.6.3 — 6 December 2026
 
 ### Changed
