@@ -83,6 +83,62 @@ enum WidgetLayoutPanels {
         }
     }
 
+    static func switchTo(_ name: String, model: AppModel) {
+        Task {
+            do { try await model.switchToDesktop(named: name) } catch { reportSwitch(error) }
+        }
+    }
+
+    static func switchTo(_ starter: StarterDesktops.Starter, model: AppModel) {
+        Task {
+            do { try await model.switchToStarter(starter) } catch { reportSwitch(error) }
+        }
+    }
+
+    private static func reportSwitch(_ error: Error) {
+        let detail = (error as? WidgetLayoutFile.ImportError)?.message ?? error.localizedDescription
+        report("CraftPeep could not switch desktops.", detail: "Your widgets are unchanged. \(detail)")
+    }
+
+    static func saveDesktop(model: AppModel) {
+        let alert = NSAlert()
+        alert.messageText = "Save this desktop"
+        alert.informativeText = "Saves every widget with its settings, look and position under a name, so you can switch back to it in one click. A desktop with the same name is replaced."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = "Name"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue
+        Task {
+            do {
+                if try await model.saveDesktop(named: name) == nil {
+                    report("That name cannot be used.", detail: "Use letters, numbers or spaces.")
+                }
+            } catch {
+                report("CraftPeep could not save the desktop.", detail: error.localizedDescription)
+            }
+        }
+    }
+
+    static func deleteDesktop(_ name: String, model: AppModel) {
+        let alert = NSAlert()
+        alert.messageText = "Delete the desktop “\(name)”?"
+        alert.informativeText = "It moves to the Trash. The widgets on your desktop now are not affected."
+        alert.addButton(withTitle: "Move to Trash")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task {
+            do { try await model.deleteDesktop(named: name) } catch {
+                report("CraftPeep could not delete the desktop.", detail: error.localizedDescription)
+            }
+        }
+    }
+
     /// Shows what the file would add. Returns true to replace the current widgets, false to add to them,
     /// nil to cancel.
     private static func confirm(_ plan: WidgetLayoutFile.ImportPlan, model: AppModel) -> Bool? {

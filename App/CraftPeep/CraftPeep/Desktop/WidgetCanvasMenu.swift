@@ -1,3 +1,4 @@
+import DesktopLayout
 import SwiftUI
 import WidgetSpec
 
@@ -7,6 +8,32 @@ struct WidgetCanvasMenu: View {
     let model: AppModel
 
     var body: some View {
+        Menu("Desktops") {
+            Section("Starters") {
+                ForEach(StarterDesktops.all, id: \.name) { starter in
+                    Button(starter.name) { WidgetLayoutPanels.switchTo(starter, model: model) }
+                        .help(starter.summary)
+                }
+            }
+            if !model.savedDesktops.isEmpty {
+                Section("Saved") {
+                    ForEach(model.savedDesktops, id: \.self) { name in
+                        Button(name) { WidgetLayoutPanels.switchTo(name, model: model) }
+                    }
+                }
+            }
+            Divider()
+            Button("Save This Desktop…") { WidgetLayoutPanels.saveDesktop(model: model) }
+                .disabled(model.widgets.isEmpty)
+            if !model.savedDesktops.isEmpty {
+                Menu("Delete Desktop") {
+                    ForEach(model.savedDesktops, id: \.self) { name in
+                        Button(name) { WidgetLayoutPanels.deleteDesktop(name, model: model) }
+                    }
+                }
+            }
+        }
+        Divider()
         Button("Arrange Widgets") { Task { await model.arrangeWidgets() } }
             .disabled(model.widgets.isEmpty)
         Button("Undo Arrange") { Task { await model.undoArrangeWidgets() } }

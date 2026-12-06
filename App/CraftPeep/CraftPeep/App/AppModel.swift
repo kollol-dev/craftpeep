@@ -132,6 +132,8 @@ final class AppModel {
     private(set) var canUndoArrange = false
     /// True when a replaced set of widgets was kept and Restore Previous Widgets can bring it back.
     private(set) var hasPreviousWidgetLayout = false
+    /// Desktops the user has saved, by name, alphabetically.
+    private(set) var savedDesktops: [String] = []
 
     // Widget builder (AI). A suggestion waits here until the user accepts or discards it.
     private(set) var widgetSuggestion: WidgetSuggestion?
@@ -940,6 +942,7 @@ final class AppModel {
         widgetController.hidden = widgetsHidden
         widgetController.onUndoArrangeChange = { [weak self] available in self?.canUndoArrange = available }
         hasPreviousWidgetLayout = previousLayoutURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        if savedDesktops.isEmpty { loadSavedDesktops() }
         widgetController.sync(model: self, items: items)
     }
 
@@ -1075,6 +1078,68 @@ final class AppModel {
         guard let url = previousLayoutURL else { return }
         let data = try await Self.readBounded(url, limit: WidgetLayoutFile.maximumBytes)
         try await applyWidgetImport(try planWidgetImport(data), replacing: true)
+    }
+
+    // MARK: Desktops
+
+    private var desktopsDirectory: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("CraftPeep/Desktops", isDirectory: true)
+    }
+
+    private func desktopURL(_ name: String) -> URL? {
+        desktopsDirectory?.appendingPathComponent("\(name).\(WidgetLayoutFile.fileExtension)")
+    }
+
+    func loadSavedDesktops() {
+        guard let directory = desktopsDirectory,
+              let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else {
+            savedDesktops = []
+            return
+        }
+        savedDesktops = files
+            .filter { $0.pathExtension == WidgetLayoutFile.fileExtension }
+            .map { $0.deletingPathExtension().lastPathComponent }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// Saves the widgets on the desktop under a name. Returns the name used, or nil if nothing usable was given.
+    func saveDesktop(named name: String) async throws -> String? {
+        guard let clean = DesktopName.sanitized(name), let url = desktopURL(clean) else { return nil }
+        let data = try widgetLayoutData()
+        try await Task.detached {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+        }.value
+        loadSavedDesktops()
+        return clean
+    }
+
+    /// Replaces the widgets with a saved desktop. The current ones are kept for Restore Previous Widgets.
+    func switchToDesktop(named name: String) async throws {
+        guard let url = desktopURL(name) else { return }
+        try await switchDesktop(to: try await Self.readBounded(url, limit: WidgetLayoutFile.maximumBytes))
+    }
+
+    func switchToStarter(_ starter: StarterDesktops.Starter) async throws {
+        try await switchDesktop(to: try starter.layoutData())
+    }
+
+    private func switchDesktop(to data: Data) async throws {
+        let plan = try planWidgetImport(data)
+        try await applyWidgetImport(plan, replacing: true)
+        // A desktop with no positions (the starters) is laid out on the main display.
+        if plan.instances.allSatisfy({ $0.x == nil && $0.y == nil && $0.docked == nil }) {
+            try? await Task.sleep(for: .milliseconds(400))
+            await arrangeWidgets()
+        }
+    }
+
+    /// Moves a saved desktop to the Trash.
+    func deleteDesktop(named name: String) async throws {
+        guard let url = desktopURL(name) else { return }
+        try await Task.detached { try FileManager.default.trashItem(at: url, resultingItemURL: nil) }.value
+        loadSavedDesktops()
     }
 
     /// Reads at most `limit` + 1 bytes, off the main actor, so an oversized file is refused as too large
