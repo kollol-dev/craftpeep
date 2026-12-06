@@ -2,6 +2,16 @@
 
 Significant changes, newest first.
 
+## 0.6.2 — 6 December 2026
+
+### Changed
+
+- Round buttons on cards, widgets and in Settings now light up under the pointer and darken when clicked, like other Mac buttons.
+- CraftPeep follows more of the Mac's accessibility settings. With Increase Contrast on, tags, buttons and story cards have clearer edges. With Reduce Transparency on, widgets in the Clear style get a solid background so text never sits over the wallpaper.
+- A selected story card turns grey when the window is in the background, as selections do elsewhere on the Mac.
+- The orange developing-topic label is easier to read in light mode.
+- Spacing, corners and animation timings are now consistent across the app, so some screens shift by a few points.
+
 ## 0.6.1 — 6 December 2026
 
 ### Added
