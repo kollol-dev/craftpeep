@@ -2,6 +2,15 @@
 
 Significant changes, newest first.
 
+## Unreleased
+
+### Added
+
+- Desktops: switch to a whole new set of widgets in one click (Widgets → Desktops). Three come with CraftPeep (Morning Brief, Developer and Minimal), and you can save your own. Restore Previous Widgets undoes a switch.
+- Flick a widget off the left or right edge, or drag it more than halfway off, and it tucks away behind a small tab. Click the tab to bring it back. Also in the widget's right-click menu.
+- Widgets pop in one after another when they appear. With Reduce Motion on they only fade in.
+- Reset Widgets, for when widgets get into a mess: everything comes back onto the main display, lined up, shown and unlocked. Restore Previous Widgets undoes it.
+
 ## 0.4.0 — 6 December 2026
 
 ### Added
