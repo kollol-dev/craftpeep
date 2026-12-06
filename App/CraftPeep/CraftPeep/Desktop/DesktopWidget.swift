@@ -280,6 +280,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
     private func applyVisibility() {
         let items = Dictionary(lastItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var wantedTabs: Set<String> = []
+        var appearing: [NSPanel] = []
         for (key, panel) in panels {
             guard let item = items[key.instanceID] else { continue }
             if key.display == nil, let side = item.dockedSide {
@@ -293,13 +294,53 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
                     // Coming back from the edge: slide in from where the tab is.
                     slideIn(panel, to: home(of: item, size: panel.frame.size), from: tab)
                 } else {
-                    panel.orderFront(nil)
+                    appearing.append(panel)
                 }
             }
         }
+        reveal(appearing)
         for (id, tab) in tabs where !wantedTabs.contains(id) || hidden {
             tab.orderOut(nil)
             if !wantedTabs.contains(id) { tabs[id] = nil }
+        }
+    }
+
+    /// Windows mid-way through appearing; their animated moves are not drags.
+    private var revealing: Set<ObjectIdentifier> = []
+
+    /// Brings widgets on screen one after another, top-right first: each fades in and rises a little.
+    /// With Reduce Motion on they only fade.
+    private func reveal(_ list: [NSPanel]) {
+        let ordered = list.sorted { a, b in
+            a.frame.maxY != b.frame.maxY ? a.frame.maxY > b.frame.maxY : a.frame.maxX > b.frame.maxX
+        }
+        let rise: CGFloat = Self.reduceMotion ? 0 : 10
+        for (index, panel) in ordered.enumerated() {
+            let target = panel.frame.origin
+            revealing.insert(ObjectIdentifier(panel))
+            panel.alphaValue = 0
+            movingProgrammatically = true
+            panel.setFrameOrigin(NSPoint(x: target.x, y: target.y - rise))
+            movingProgrammatically = false
+            panel.orderFront(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.07 * Double(index)) { [weak self] in
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.28
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    panel.animator().alphaValue = 1
+                    if rise > 0 { panel.animator().setFrameOrigin(target) }
+                } completionHandler: {
+                    MainActor.assumeIsolated {
+                        self?.revealing.remove(ObjectIdentifier(panel))
+                        // Make sure it ends exactly where it belongs.
+                        if panel.frame.origin != target {
+                            self?.movingProgrammatically = true
+                            panel.setFrameOrigin(target)
+                            self?.movingProgrammatically = false
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -472,6 +513,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         guard !movingProgrammatically, let moved = notification.object as? NSPanel,
+              !revealing.contains(ObjectIdentifier(moved)),
               let key = panels.first(where: { $0.value === moved })?.key else { return }
         // A drag moves the window many times; snapping waits until the mouse is up and it has stopped.
         beforeArrange = [:]
