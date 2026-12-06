@@ -121,6 +121,36 @@ ADR-001 to ADR-011 were **Accepted** by the owner on 10 November 2026. ADR-012 o
 
 **Consequences.** Schema v18 adds `widget_instance.in_menu_bar` and `in_notch`. The widget spec gains an optional `glance` text template, evaluated by the existing expression engine; it is text only. Status items that do not fit are hidden by macOS behind the notch, which is why the menu bar is capped at four widgets.
 
+## ADR-015 Page sources, AI-written widget files and widget search (Phase C)
+
+**Status.** Proposed (6 December 2026). Amends invariant 9 and governance rule 1 in DATA_SOURCES.md if accepted.
+
+**Decision, in three parts.**
+
+1. **Page sources.** A site with no feed or API can be added as a *page source*: one public page that lists items (a changelog, a blog index, a releases page). Rules, all enforced in code:
+   - Feeds first. Before anything else the page is checked for a feed it advertises (`<link rel="alternate">` RSS, Atom or JSON Feed); if there is one, the feed is offered instead and no page source is made.
+   - `robots.txt` is fetched and honoured for CraftPeep's user agent and `*`; a disallowed path is refused, with the reason shown. A missing or unreadable `robots.txt` (other than a 404) refuses too.
+   - At most one request per site every 15 minutes, across all page sources on that site, enforced in the ingestion layer's limiter. Backoff on errors as for feeds.
+   - https only, no credentials in the address, no private, loopback or link-local hosts, at most 3 redirects and only within the same site. Responses capped at 2 MB and 20 s; at most 100 items kept per fetch.
+   - The model never sees the page as instructions and never fetches anything. It is sent a bounded outline of the page (tags, classes, ids and the first characters of text, at most 30 KB, as JSON string values in the user message) and returns schema-validated JSON naming selectors for the item, title, link and optional date and excerpt, from a restricted CSS subset (tag, `.class`, `#id`, `[attr]`, `[attr="v"]`, descendant and child combinators; nothing else). App code parses the page and applies the selectors. AI is used once, when the source is set up, never on refresh.
+   - Preview first: the extracted items are shown before the source is saved. A source whose selectors stop matching shows as failing in source health; it is never "repaired" automatically.
+   - Stored items carry the page URL as source, each item's own link, the date found on the page or, failing that, the retrieved time, marked as such (invariant 5).
+   - A plain notice at setup: page sources are for personal use, and the user is responsible for the site's terms. Sites whose `robots.txt` forbids automated access cannot be added.
+
+2. **AI-written widget files.** Describe a widget, and the model may write a new widget file instead of only choosing among bundled ones. The file is schema-validated JSON in the existing spec: `query` sources over the store only, the existing components, no network, no actions beyond the host's existing ones. It is checked by `WidgetSpecLoader` and the same limits as bundled files (size, depth, node count), previewed with real data, and saved only when the user accepts. Saved files are user widgets in the gallery, editable by words and removable.
+
+3. **Widget search.** One search field over bundled and user widgets: names, descriptions, settings labels and data sources, matched locally. There is no online catalogue; none is implied.
+
+**Why.** The owner asked for widgets for sites without feeds, built in production grade, and for describing and finding widgets (widget manager, item 1), and chose constrained page sources over general scraping. The constraints keep this to one polite request per site, never rendering or obeying page content, and never running model output.
+
+**Dependency.** HTML parsing needs a real HTML5 parser: Foundation's `XMLDocument` with `documentTidyHTML` was tried and drops HTML5 elements (`main`, `article`, `section`, `header`, `time`, `figure`), losing the structure and dates of modern pages. Proposed: **SwiftSoup** (MIT; release 2.14.5 on 27 November 2026, active, no open issues when checked on 6 December 2026). It would be the third dependency after GRDB and Sparkle, used only inside the `Ingestion` target.
+
+**Consequences.**
+
+- Schema v19 adds `user_widget` (id, definition JSON, created and updated times) and a `page_rule` table keyed by source (selectors JSON, outline hash, set-up time). `SourceKind` gains `page`.
+- New tests: robots.txt parsing, the selector grammar and its refusal of anything outside the subset, extraction from synthetic pages, the per-site limiter, address checks, feed discovery, widget-file validation and limits, and search ranking. Fixtures are synthetic.
+- DATA_SOURCES.md gains a Page sources section with these rules; governance rule 1 becomes "Official API or feed first; page sources only under ADR-015".
+
 ## Resolved questions
 
 1. Sold, distributed or personal? Free and open source; paid version possibly later (ADR-012).
