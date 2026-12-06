@@ -1,5 +1,6 @@
 import AI
 import AppKit
+import DesktopLayout
 import Domain
 import Foundation
 import Images
@@ -129,6 +130,8 @@ final class AppModel {
     /// Whether widgets are hidden from the desktop. Remembered between launches.
     private(set) var widgetsHidden = UserDefaults.standard.bool(forKey: "widgets.hidden")
     private(set) var canUndoArrange = false
+    /// True when a replaced set of widgets was kept and Restore Previous Widgets can bring it back.
+    private(set) var hasPreviousWidgetLayout = false
 
     // Widget builder (AI). A suggestion waits here until the user accepts or discards it.
     private(set) var widgetSuggestion: WidgetSuggestion?
@@ -936,6 +939,7 @@ final class AppModel {
         widgetController.locked = widgetsLocked
         widgetController.hidden = widgetsHidden
         widgetController.onUndoArrangeChange = { [weak self] available in self?.canUndoArrange = available }
+        hasPreviousWidgetLayout = previousLayoutURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
         widgetController.sync(model: self, items: items)
     }
 
@@ -1027,6 +1031,60 @@ final class AppModel {
             instance.clickThrough = through && instance.layer == "top"
         }
         widgetController.sync(model: self, items: widgets)
+    }
+
+    // MARK: Widget layout files
+
+    /// Where the widgets replaced by the last import are kept, for Restore Previous Widgets.
+    private var previousLayoutURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("CraftPeep/previous-widgets.\(WidgetLayoutFile.fileExtension)")
+    }
+
+    /// The widgets on the desktop as a layout file. Secret settings are left out.
+    func widgetLayoutData() throws -> Data {
+        try WidgetLayoutFile.export(widgets.map(\.instance), definitions: gallery)
+    }
+
+    /// Checks a layout file without changing anything.
+    func planWidgetImport(_ data: Data) throws(WidgetLayoutFile.ImportError) -> WidgetLayoutFile.ImportPlan {
+        try WidgetLayoutFile.plan(importing: data, definitions: gallery)
+    }
+
+    /// Adds a checked layout's widgets, or replaces the current ones with them. Replacing first keeps the
+    /// current widgets in a file; if that cannot be written, nothing is replaced.
+    func applyWidgetImport(_ plan: WidgetLayoutFile.ImportPlan, replacing: Bool) async throws {
+        guard let services else { return }
+        if replacing {
+            guard let url = previousLayoutURL else { throw CocoaError(.fileNoSuchFile) }
+            let current = try widgetLayoutData()
+            try await Task.detached {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try current.write(to: url, options: .atomic)
+            }.value
+            for item in widgets { try await services.widgetInstances.delete(instanceID: item.id) }
+        }
+        for instance in plan.instances { try await services.widgetInstances.save(instance) }
+        setWidgetsHidden(false)
+        await refreshWidgets()
+    }
+
+    /// Brings back the widgets the last import replaced, keeping the present ones in their place so the
+    /// restore can itself be undone the same way.
+    func restorePreviousWidgetLayout() async throws {
+        guard let url = previousLayoutURL else { return }
+        let data = try await Self.readBounded(url, limit: WidgetLayoutFile.maximumBytes)
+        try await applyWidgetImport(try planWidgetImport(data), replacing: true)
+    }
+
+    /// Reads at most `limit` + 1 bytes, off the main actor, so an oversized file is refused as too large
+    /// rather than read whole.
+    nonisolated static func readBounded(_ url: URL, limit: Int) async throws -> Data {
+        try await Task.detached {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            return try handle.read(upToCount: limit + 1) ?? Data()
+        }.value
     }
 
     /// Lays the widgets on each display out in a grid from its top-right corner.

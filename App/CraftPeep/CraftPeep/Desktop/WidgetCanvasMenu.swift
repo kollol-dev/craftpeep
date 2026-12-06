@@ -20,6 +20,12 @@ struct WidgetCanvasMenu: View {
             model.setWidgetsHidden(!model.widgetsHidden)
         }
         .disabled(model.widgets.isEmpty)
+        Divider()
+        Button("Export Widget Layout…") { WidgetLayoutPanels.export(model: model) }
+            .disabled(model.widgets.isEmpty)
+        Button("Import Widget Layout…") { WidgetLayoutPanels.importLayout(model: model) }
+        Button("Restore Previous Widgets…") { WidgetLayoutPanels.restorePrevious(model: model) }
+            .disabled(!model.hasPreviousWidgetLayout)
         // A widget that lets clicks through cannot be right-clicked, so this is where it is turned off.
         let through = model.widgets.filter(\.clicksThrough)
         if !through.isEmpty {
