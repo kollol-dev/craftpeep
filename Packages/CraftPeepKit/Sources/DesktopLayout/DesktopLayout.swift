@@ -51,34 +51,121 @@ public enum DesktopLayout {
         return clamp(result, in: visible)
     }
 
-    /// Lays widgets out in columns from the top-right corner of `visible`, each column filled downwards
+    /// The part of a display widgets may use: `visible` less a strip `width` points wide on its right,
+    /// kept clear for desktop icons. Finder fills sorted and stacked desktops in columns from the
+    /// top-right corner, so a strip on the right is where the icons are. Never narrower than nothing.
+    public static func usable(_ visible: CGRect, clearingRight width: CGFloat) -> CGRect {
+        let clear = min(max(0, width), visible.width)
+        return CGRect(x: visible.minX, y: visible.minY, width: visible.width - clear, height: visible.height)
+    }
+
+    /// Lays widgets out in columns from the top-right corner of `area`, each column filled downwards
     /// and the next one to its left. Widgets keep the order they already sit in, reading right to left
-    /// and top to bottom. Returns one frame per input frame, in the same order.
-    public static func arrange(_ frames: [CGRect], in visible: CGRect) -> [CGRect] {
-        // Columns are read by their right edge, rounded so slightly ragged widgets count as one column.
-        let order = frames.indices.sorted { a, b in
+    /// and top to bottom. Returns one frame per input frame, in the same order, or nil for a widget that
+    /// does not fit; nothing is ever pushed off the area or onto another widget.
+    public static func arrange(_ frames: [CGRect], in area: CGRect) -> [CGRect?] {
+        let order = readingOrder(frames)
+        let placed = fill(order.map { frames[$0].size }, in: area)
+        var result = [CGRect?](repeating: nil, count: frames.count)
+        for (slot, index) in order.enumerated() { result[index] = placed[slot] }
+        return result
+    }
+
+    /// One display's share of a tidy-up: the area widgets may use and the widgets now on it.
+    public struct TidyDisplay: Equatable, Sendable {
+        public var area: CGRect
+        public var widgets: [TidyWidget]
+
+        public init(area: CGRect, widgets: [TidyWidget]) {
+            self.area = area
+            self.widgets = widgets
+        }
+    }
+
+    public struct TidyWidget: Equatable, Sendable {
+        public var frame: CGRect
+        /// False for a copy that belongs to its display (a widget shown on every display).
+        public var canChangeDisplay: Bool
+
+        public init(frame: CGRect, canChangeDisplay: Bool = true) {
+            self.frame = frame
+            self.canChangeDisplay = canChangeDisplay
+        }
+    }
+
+    /// Tidies every display: each one's widgets are arranged in its own area, and widgets that do not fit
+    /// move to the free space of the other displays, in display order. Returns, for each display and
+    /// widget in the order given, the widget's new frame (possibly on another display) or nil when it
+    /// fits nowhere and should stay where it is.
+    public static func tidy(_ displays: [TidyDisplay]) -> [[CGRect?]] {
+        var result = displays.map { [CGRect?](repeating: nil, count: $0.widgets.count) }
+        // What each display holds, in the order it was filled, so more can be added after.
+        var queues: [[CGSize]] = []
+        var overflow: [(display: Int, widget: Int)] = []
+        for (d, display) in displays.enumerated() {
+            let frames = display.widgets.map(\.frame)
+            let order = readingOrder(frames)
+            let placed = fill(order.map { frames[$0].size }, in: display.area)
+            var queue: [CGSize] = []
+            for (slot, index) in order.enumerated() {
+                if let frame = placed[slot] {
+                    result[d][index] = frame
+                    queue.append(frames[index].size)
+                } else {
+                    overflow.append((d, index))
+                }
+            }
+            queues.append(queue)
+        }
+        for (d, index) in overflow {
+            let widget = displays[d].widgets[index]
+            guard widget.canChangeDisplay else { continue }
+            for target in displays.indices where target != d {
+                let attempt = fill(queues[target] + [widget.frame.size], in: displays[target].area)
+                // The queue was placed in full before, so only the newcomer can fail.
+                if let frame = attempt.last ?? nil {
+                    result[d][index] = frame
+                    queues[target].append(widget.frame.size)
+                    break
+                }
+            }
+        }
+        return result
+    }
+
+    /// Indices of `frames` read right to left by column, then top to bottom. Columns are read by their
+    /// right edge, rounded so slightly ragged widgets count as one column.
+    private static func readingOrder(_ frames: [CGRect]) -> [Int] {
+        frames.indices.sorted { a, b in
             let columnA = (frames[a].maxX / 40).rounded(), columnB = (frames[b].maxX / 40).rounded()
             if columnA != columnB { return columnA > columnB }
             if frames[a].maxY != frames[b].maxY { return frames[a].maxY > frames[b].maxY }
             return a < b
         }
-        var result = frames
-        var right = visible.maxX - margin
-        var top = visible.maxY - margin
+    }
+
+    /// Places sizes in order into columns from the top-right corner of `area`. A size that fits neither
+    /// below the last one nor in a new column to the left gets nil and takes no space, so a smaller one
+    /// after it can still use the room left.
+    private static func fill(_ sizes: [CGSize], in area: CGRect) -> [CGRect?] {
+        var right = area.maxX - margin
+        var top = area.maxY - margin
         var columnWidth: CGFloat = 0
-        for index in order {
-            let size = frames[index].size
-            // Start a new column when this one would run off the bottom, unless the column is empty.
-            if columnWidth > 0, top - size.height < visible.minY + margin {
-                right -= columnWidth + gap
-                top = visible.maxY - margin
-                columnWidth = 0
+        // The margin applies at the top, right and bottom; the last column may reach the left edge.
+        let bottom = area.minY + margin, left = area.minX
+        return sizes.map { size in
+            var x = right, y = top, width = columnWidth
+            if width > 0, y - size.height < bottom {
+                x = right - width - gap
+                y = area.maxY - margin
+                width = 0
             }
-            result[index] = clamp(CGRect(x: right - size.width, y: top - size.height, width: size.width, height: size.height), in: visible)
-            top -= size.height + gap
-            columnWidth = max(columnWidth, size.width)
+            guard y - size.height >= bottom - 0.5, x - size.width >= left - 0.5 else { return nil }
+            right = x
+            top = y - size.height - gap
+            columnWidth = max(width, size.width)
+            return CGRect(x: x - size.width, y: y - size.height, width: size.width, height: size.height)
         }
-        return result
     }
 
     // MARK: - Helpers

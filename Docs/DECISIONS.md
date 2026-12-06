@@ -151,6 +151,18 @@ ADR-001 to ADR-011 were **Accepted** by the owner on 10 November 2026. ADR-012 o
 - New tests: robots.txt parsing, the selector grammar and its refusal of anything outside the subset, extraction from synthetic pages, the per-site limiter, address checks, feed discovery, widget-file validation and limits, and search ranking. Fixtures are synthetic.
 - DATA_SOURCES.md gains a Page sources section with these rules; governance rule 1 becomes "Official API or feed first; page sources only under ADR-015".
 
+## ADR-016 Keeping widgets off desktop icons with a clear strip, not by asking Finder
+
+**Status.** Accepted (owner, 6 December 2026).
+
+**Context.** Widgets sit just above Finder's icon layer, so they can cover files and folders on the desktop, and Tidy Up started in the top-right corner, where Finder puts icons.
+
+**Considered and rejected: asking Finder through Apple Events.** A sandboxed test build with a temporary Apple Events exception for `com.apple.finder` could ask for `desktop position` and `bounds` of every desktop item. On a desktop sorted by any key, Finder answers (-1, -1) for every automatically placed item, and `bounds` is a 64-point box around that position, not a place on screen. With Stacks on, Finder reports the individual files, never the stacks it actually draws. Real positions come back only for icons placed by hand on an unsorted desktop. The Accessibility API would see the real icons but needs the sandbox off (invariant 8). An ad-hoc signed app would also be asked for the Automation permission again after every update.
+
+**Decision.** Keep a strip on the right of the main display clear, 120 pt by default (about one column of 64-point icons), adjustable from 0 to 480 pt in Settings → Widgets with an outline drawn on the desktop while it changes. Sorted and stacked desktops fill columns from the top-right corner, so the strip matches them exactly. Tidy Up, dropped widgets and new widgets stay out of it; widgets already in it stay until moved or tidied. Tidy Up moves widgets that do not fit on a display to the free space of the other displays, and reports any that fit nowhere. No new entitlement or permission.
+
+**Consequences.** Icons placed by hand outside the strip are not noticed. macOS's own desktop widgets are not seen either.
+
 ## Resolved questions
 
 1. Sold, distributed or personal? Free and open source; paid version possibly later (ADR-012).

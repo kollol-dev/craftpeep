@@ -111,6 +111,25 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
 
     var canUndoArrange: Bool { !beforeArrange.isEmpty }
 
+    /// Points kept clear on the right of the main display for Finder's desktop icons. Tidy Up, dropped
+    /// widgets and new widgets stay out of that strip; widgets already in it stay until moved.
+    var iconClearance: CGFloat = AppModel.defaultIconClearance
+
+    /// Told how many widgets Tidy Up could not place anywhere, when there were any.
+    var onTidyLeftover: ((Int) -> Void)?
+
+    /// Where widgets may go on `screen`: its visible frame, less the icon strip on the main display.
+    func area(of screen: NSScreen) -> CGRect {
+        Self.area(of: screen, clearance: iconClearance)
+    }
+
+    static func area(of screen: NSScreen, clearance: CGFloat) -> CGRect {
+        // Finder draws desktop icons on the main display, the one with the menu bar.
+        screen == NSScreen.screens.first
+            ? DesktopLayout.usable(screen.visibleFrame, clearingRight: clearance)
+            : screen.visibleFrame
+    }
+
     /// Watches the pointer while any widget lets clicks through, to fade that widget as it comes near.
     private var fadeTimer: Timer?
 
@@ -150,8 +169,8 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
                     settle(key, after: .zero)
                 }
             } else {
-                let origin = screen.map { Self.origin(for: item.instance, size: item.size.contentSize, on: $0, display: key.display ?? "") }
-                    ?? Self.origin(for: item.instance, size: item.size.contentSize, index: index)
+                let origin = screen.map { Self.origin(for: item.instance, size: item.size.contentSize, on: $0, display: key.display ?? "", clearance: iconClearance) }
+                    ?? Self.origin(for: item.instance, size: item.size.contentSize, index: index, clearance: iconClearance)
                 let panel = makePanel(model: model, item: item, origin: origin)
                 panels[key] = panel
             }
@@ -250,7 +269,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
 
     /// Where a docked widget comes back to: its stored position, or the top-right of the main display.
     private func home(of item: DesktopWidgetItem, size: NSSize) -> NSPoint {
-        Self.origin(for: item.instance, size: size, index: 0)
+        Self.origin(for: item.instance, size: size, index: 0, clearance: iconClearance)
     }
 
     private func slideOff(_ panel: NSPanel, side: DockSide) {
@@ -467,7 +486,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
                 let others = self.panels
                     .filter { $0.key != key && $0.value.isVisible && $0.value.screen == screen }
                     .map(\.value.frame)
-                let target = DesktopLayout.settle(panel.frame, among: others, in: screen.visibleFrame)
+                let target = DesktopLayout.settle(panel.frame, among: others, in: self.area(of: screen))
                 if target != panel.frame { self.move(panel, to: target.origin, animate: true) }
             }
             await self.model?.widgetMoved(key.instanceID, to: panel.frame.origin, display: key.display)
@@ -480,20 +499,32 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
         movingProgrammatically = false
     }
 
-    /// Lays every display's widgets out in a grid from its top-right corner, remembering where they were.
+    /// Lays every display's widgets out in a grid from the top-right corner of its free area, keeping the
+    /// main display's icon strip clear. Widgets that do not fit move to another display's free space;
+    /// any that fit nowhere stay put and are reported. Remembers where everything was, for Undo.
     func arrange() async {
         // Widgets still popping in would be moved back to where they were appearing; let them finish.
         for _ in 0..<40 where !animating.isEmpty {
             try? await Task.sleep(for: .milliseconds(50))
         }
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return }
+        let visible = panels.filter { $0.value.isVisible }
+        let byScreen = Dictionary(grouping: visible) { entry in
+            screens.firstIndex { $0 == (entry.value.screen ?? NSScreen.main) } ?? 0
+        }
+        let groups = screens.indices.map { byScreen[$0] ?? [] }
+        let result = DesktopLayout.tidy(groups.enumerated().map { index, entries in
+            DesktopLayout.TidyDisplay(
+                area: area(of: screens[index]),
+                widgets: entries.map { .init(frame: $0.value.frame, canChangeDisplay: $0.key.display == nil) })
+        })
         var before: [PanelKey: NSPoint] = [:]
         var moves: [(PanelKey, NSPanel, NSPoint)] = []
-        let visible = panels.filter { $0.value.isVisible }
-        let byScreen = Dictionary(grouping: visible) { $0.value.screen ?? NSScreen.main }
-        for (screen, entries) in byScreen {
-            guard let screen else { continue }
-            let frames = entries.map(\.value.frame)
-            for (entry, frame) in zip(entries, DesktopLayout.arrange(frames, in: screen.visibleFrame)) {
+        var leftover = 0
+        for (entries, frames) in zip(groups, result) {
+            for (entry, frame) in zip(entries, frames) {
+                guard let frame else { leftover += 1; continue }
                 before[entry.key] = entry.value.frame.origin
                 moves.append((entry.key, entry.value, frame.origin))
             }
@@ -503,7 +534,19 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             await model?.widgetMoved(key.instanceID, to: origin, display: key.display)
         }
         beforeArrange = before
+        if leftover > 0 { onTidyLeftover?(leftover) }
     }
+
+    #if DEBUG
+    /// Every visible widget window's frame, the main display's area and its icon strip, for snapshot mode.
+    func debugLayout() -> String {
+        var lines = NSScreen.screens.map { "screen \($0.visibleFrame) area \(area(of: $0))" }
+        for (key, panel) in panels where panel.isVisible {
+            lines.append("widget \(key.instanceID.prefix(8)) \(key.display == nil ? "one" : "copy") \(panel.frame)")
+        }
+        return lines.joined(separator: "\n")
+    }
+    #endif
 
     /// Puts every window back where it was before the last Arrange.
     func undoArrange() async {
@@ -558,26 +601,27 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
 
     /// The saved position if it is still on a connected screen; otherwise the top-right of the main
     /// screen, stepped down and left for each further widget so new ones do not hide each other.
-    static func origin(for instance: WidgetInstance, size: NSSize, index: Int) -> NSPoint {
+    static func origin(for instance: WidgetInstance, size: NSSize, index: Int, clearance: CGFloat) -> NSPoint {
         if let x = instance.x, let y = instance.y {
             let frame = NSRect(x: x, y: y, width: size.width, height: size.height)
             if NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame.insetBy(dx: 40, dy: 40)) }) {
                 return frame.origin
             }
         }
-        let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let visible = NSScreen.main.map { area(of: $0, clearance: clearance) } ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let step = CGFloat(index % 6) * 28
         return NSPoint(x: visible.maxX - size.width - 24 - step, y: visible.maxY - size.height - 24 - step)
     }
 
     /// Where a copy goes on one display: where the user put it on that display, or else the same distance
     /// from the top-right corner as the widget's own position on its display.
-    static func origin(for instance: WidgetInstance, size: NSSize, on screen: NSScreen, display: String) -> NSPoint {
-        let visible = screen.visibleFrame
+    static func origin(for instance: WidgetInstance, size: NSSize, on screen: NSScreen, display: String, clearance: CGFloat) -> NSPoint {
+        // A place the user chose stands even inside the icon strip; only new places avoid it.
         if let saved = instance.placements[display], saved.count == 2 {
             let frame = NSRect(x: saved[0], y: saved[1], width: size.width, height: size.height)
-            if visible.intersects(frame.insetBy(dx: 40, dy: 40)) { return frame.origin }
+            if screen.visibleFrame.intersects(frame.insetBy(dx: 40, dy: 40)) { return frame.origin }
         }
+        let visible = area(of: screen, clearance: clearance)
         var fromRight: CGFloat = 24, fromTop: CGFloat = 24
         if let x = instance.x, let y = instance.y,
            let home = NSScreen.screens.first(where: { $0.visibleFrame.contains(NSPoint(x: x + size.width / 2, y: y + size.height / 2)) }) {

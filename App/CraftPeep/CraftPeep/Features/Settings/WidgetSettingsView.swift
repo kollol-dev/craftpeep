@@ -82,6 +82,25 @@ struct WidgetSettingsView: View {
                 }
             }
 
+            Section("Desktop icons") {
+                LabeledContent {
+                    Slider(value: Binding(get: { model.iconClearance }, set: { model.setIconClearance($0) }),
+                           in: AppModel.iconClearanceRange, step: 10) { editing in
+                        if editing { model.showIconClearance() }
+                    }
+                    .frame(maxWidth: 260)
+                    Text(model.iconClearance == 0 ? "Off" : "\(Int(model.iconClearance)) pt")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 48, alignment: .trailing)
+                } label: {
+                    Text("Space kept clear on the right")
+                }
+                Text("Finder puts desktop icons in columns from the top-right corner of the main display. Tidy Up, new widgets and widgets you drop stay out of this space; widgets already in it stay until you move them or tidy up. The space is outlined on your desktop while you change it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("On your desktop") {
                 if model.widgets.isEmpty {
                     Text("No widgets yet. Add one from the gallery below.")

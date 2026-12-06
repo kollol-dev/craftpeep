@@ -9,7 +9,7 @@ Status: accepted direction, 10 November 2026. Describes the target; see "Current
 | `Packages/CraftPeepKit` targets `Domain`, `Persistence`, `Ingestion`, `Intelligence` | Ingestion (M2) and clustering, classification, tagging, ranking (M3). 80 tests. |
 | `WidgetSpec` (Codable models, loader, validation, spec 0.2) and `WidgetExpr` (lexer, parser, interpreter, 20 functions, templates) | 63 tests. Used by the desktop widget. |
 | `WidgetRuntime`, `WidgetRender` | Store-bound widget resolution and rendering; eight bundled widgets (News List, Top Story, Developing Topics, New Models, Search Trends, Read Later, Rising Repositories, App Usage). |
-| `DesktopLayout` | Where desktop widgets go: snapping a dropped widget onto nearby edges and off other widgets, Arrange's grid, and the widget layout file (export, and checked import). Rectangle arithmetic only, no AppKit, so it is unit tested. |
+| `DesktopLayout` | Where desktop widgets go: snapping a dropped widget onto nearby edges and off other widgets, the strip kept clear for desktop icons, Tidy Up's grid and its overflow to other displays, and the widget layout file (export, and checked import). Rectangle arithmetic only, no AppKit, so it is unit tested. |
 | `Images` | `ImageStore`: loads the pictures feeds name, for drawing only (see below). Depends on Ingestion for its HTTP client. |
 | `App/CraftPeep` | Sandboxed app: three-pane reader, story detail, Settings, menu bar item. `App/` holds composition and the one `AppModel`; `Features/`, `MenuBar/` and `DesignSystem/` hold views. |
 | `Docs/SPEC.md`, `Schema/widget.schema.json`, three example widgets | Spec v0.1 draft. |

@@ -157,6 +157,8 @@ final class AppModel {
     private let widgetController = DesktopWidgetController()
     private let menuBarWidgets = MenuBarWidgetController()
     private let notchShelf = NotchShelfController()
+    private let clearanceOutline = IconClearanceOutline()
+    private let tidyNotice = TidyNotice()
     let alertNotifier = AlertNotifier()
     /// Opens the main window. Captured from a view, since only views can open SwiftUI windows.
     var openMainWindow: (() -> Void)?
@@ -976,6 +978,8 @@ final class AppModel {
         widgets = items
         widgetStoryIDs = links
         widgetController.locked = widgetsLocked
+        widgetController.iconClearance = iconClearance
+        widgetController.onTidyLeftover = { [weak self] count in self?.tidyNotice.show(leftover: count) }
         widgetController.hidden = widgetsHidden
         widgetController.onUndoArrangeChange = { [weak self] available in self?.canUndoArrange = available }
         hasPreviousWidgetLayout = previousLayoutURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
@@ -1084,6 +1088,30 @@ final class AppModel {
 
     /// True when some display has a notch for the shelf to open from.
     var hasNotch: Bool { notchShelf.hasNotch }
+
+    /// Points kept clear on the right of the main display for desktop icons, unless the user changes it:
+    /// about one column of Finder's standard 64-point icons with their labels.
+    static let defaultIconClearance: CGFloat = 120
+    static let iconClearanceRange: ClosedRange<Double> = 0...480
+
+    /// How wide the strip kept clear for desktop icons is. Remembered between launches.
+    private(set) var iconClearance = UserDefaults.standard.object(forKey: "widgets.iconClearance") as? Double
+        ?? Double(AppModel.defaultIconClearance)
+
+    func setIconClearance(_ points: Double) {
+        let value = min(max(points, Self.iconClearanceRange.lowerBound), Self.iconClearanceRange.upperBound)
+        iconClearance = value
+        UserDefaults.standard.set(value, forKey: "widgets.iconClearance")
+        widgetController.iconClearance = value
+        clearanceOutline.show(width: value)
+    }
+
+    #if DEBUG
+    func debugWidgetLayout() -> String { widgetController.debugLayout() }
+    #endif
+
+    /// Shows the strip on the desktop without changing it, when the user starts adjusting it.
+    func showIconClearance() { clearanceOutline.show(width: iconClearance) }
 
     /// Whether the notch shelf is switched on at all. Remembered between launches.
     private(set) var notchShelfEnabled = UserDefaults.standard.object(forKey: "widgets.notchShelf") as? Bool ?? true

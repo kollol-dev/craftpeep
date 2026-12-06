@@ -46,6 +46,19 @@ enum DebugSnapshot {
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }
+            if options.contains("tidy") {
+                // Runs Tidy Up on the real widgets and writes their frames before and after to debug-tidy.txt.
+                let before = model.debugWidgetLayout()
+                await model.arrangeWidgets()
+                try? await Task.sleep(for: .seconds(2))
+                let text = "clearance \(model.iconClearance)\n-- before\n\(before)\n-- after\n\(model.debugWidgetLayout())"
+                // Beside the snapshots folder, which is emptied before PNGs are written.
+                try? text.write(to: URL.applicationSupportDirectory.appending(path: "CraftPeep/debug-tidy.txt"), atomically: true, encoding: .utf8)
+            }
+            if options.contains("notices") {
+                show(ClearanceOutlineView().frame(width: 160, height: 420), title: "Clearance Outline", size: NSSize(width: 160, height: 420))
+                show(TidyNoticeView(message: "2 widgets didn’t fit, so they stayed where they were."), title: "Tidy Notice", size: NSSize(width: 560, height: 90))
+            }
             if options.contains("components") {
                 show(ComponentGallery(), title: "Components", size: NSSize(width: 920, height: 560))
             }
