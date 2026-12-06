@@ -152,6 +152,8 @@ final class AppModel {
     private var galleryLoaded = false
     /// Adding a page source, step by step.
     private(set) var pageSetup: PageSetupState = .idle
+    /// Features from this release the user has already used, so their New badge is gone.
+    private(set) var seenNewFeatures: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "newFeatures.seen") ?? [])
     private let widgetController = DesktopWidgetController()
     private let menuBarWidgets = MenuBarWidgetController()
     private let notchShelf = NotchShelfController()
@@ -1069,11 +1071,13 @@ final class AppModel {
     }
 
     func setWidgetInMenuBar(_ id: String, _ on: Bool) async {
+        markSeen(.menuBarWidgets)
         guard !on || canShowWidget(id, inMenuBar: true) else { return }
         await updateWidget(id, refresh: false) { $0.inMenuBar = on }
     }
 
     func setWidgetInNotch(_ id: String, _ on: Bool) async {
+        markSeen(.notchShelf)
         guard !on || canShowWidget(id, inMenuBar: false) else { return }
         await updateWidget(id, refresh: false) { $0.inNotch = on }
     }
@@ -1085,6 +1089,7 @@ final class AppModel {
     private(set) var notchShelfEnabled = UserDefaults.standard.object(forKey: "widgets.notchShelf") as? Bool ?? true
 
     func setNotchShelfEnabled(_ on: Bool) {
+        markSeen(.notchShelf)
         notchShelfEnabled = on
         UserDefaults.standard.set(on, forKey: "widgets.notchShelf")
         notchShelf.sync(model: self, items: widgets)
@@ -1880,6 +1885,7 @@ extension AppModel {
     /// Reads the page once (after robots.txt), offers any feed it advertises, and otherwise asks the model
     /// once how to read its list, then shows what that finds. Nothing is saved here.
     func checkPage(_ address: String) async {
+        markSeen(.pageSources)
         guard let services, pageSetup != .checking else { return }
         let url: URL
         do {
@@ -1999,6 +2005,7 @@ extension AppModel {
     /// Asks the model to write a new widget file, or to change one of the user's own. Nothing is saved
     /// until `keepWrittenWidget`.
     func writeWidget(for request: String, editing definitionID: String? = nil) async {
+        markSeen(.writeWidget)
         guard let services, !isBuildingWidget else { return }
         isBuildingWidget = true
         widgetBuilderMessage = nil
@@ -2050,5 +2057,23 @@ extension AppModel {
         await loadGalleryIfNeeded(force: true)
         await refreshWidgets()
         await loadGalleryPreviews()
+    }
+}
+
+// MARK: - New badges
+
+extension AppModel {
+    static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
+    /// Whether a feature from this release still deserves its New badge.
+    func isNew(_ feature: NewFeature) -> Bool {
+        feature.isNew(appVersion: Self.appVersion, seen: seenNewFeatures)
+    }
+
+    /// The feature has been used once; its badge goes away for good.
+    func markSeen(_ feature: NewFeature) {
+        guard !seenNewFeatures.contains(feature.rawValue) else { return }
+        seenNewFeatures.insert(feature.rawValue)
+        UserDefaults.standard.set(seenNewFeatures.sorted(), forKey: "newFeatures.seen")
     }
 }

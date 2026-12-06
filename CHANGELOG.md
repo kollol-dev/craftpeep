@@ -2,6 +2,12 @@
 
 Significant changes, newest first.
 
+## Unreleased
+
+### Added
+
+- A NEW badge marks what arrived in this release: Add a Page, Write New, gallery search, Show in Menu Bar and the notch shelf. Each badge goes once you have used the feature, and all of them with the next release.
+
 ## 0.6.0 — 6 December 2026
 
 ### Added

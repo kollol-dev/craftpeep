@@ -26,7 +26,7 @@ struct WidgetSettingsView: View {
                             .disabled(model.isBuildingWidget || request.trimmingCharacters(in: .whitespaces).isEmpty)
                             .help(editingUserWidget ? "Rewrite your widget to match what you describe" : "Choose a widget from the gallery and its settings")
                         if editing == nil {
-                            Button("Write New", action: write)
+                            Button(action: write) { NewLabel(title: "Write New", feature: .writeWidget, model: model) }
                                 .disabled(model.isBuildingWidget || request.trimmingCharacters(in: .whitespaces).isEmpty)
                                 .help("Have AI write a new widget from your description")
                         }
@@ -69,7 +69,7 @@ struct WidgetSettingsView: View {
             }
 
             if model.hasNotch {
-                Section("Notch") {
+                Section {
                     Toggle("Open a shelf of widgets from the notch", isOn: Binding(
                         get: { model.notchShelfEnabled },
                         set: { model.setNotchShelfEnabled($0) }
@@ -77,6 +77,8 @@ struct WidgetSettingsView: View {
                     Text("Rest the pointer on the notch, or click it, to see the widgets you chose with Show in Notch. Move away and it closes. Up to \(WidgetSurfaces.notchLimit) widgets.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                } header: {
+                    NewLabel(title: "Notch", feature: .notchShelf, model: model)
                 }
             }
 
@@ -95,9 +97,15 @@ struct WidgetSettingsView: View {
             }
 
             Section("Gallery") {
-                TextField("Search widgets", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityLabel("Search the gallery")
+                HStack {
+                    TextField("Search widgets", text: $search)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("Search the gallery")
+                        .onChange(of: search) { _, text in
+                            if !text.trimmingCharacters(in: .whitespaces).isEmpty { model.markSeen(.widgetSearch) }
+                        }
+                    NewBadge(feature: .widgetSearch, model: model)
+                }
                 let available = WidgetSearch.rank(search, in: availableWidgets)
                 if available.isEmpty {
                     Text(search.trimmingCharacters(in: .whitespaces).isEmpty
@@ -357,17 +365,17 @@ private struct WidgetInstanceRow: View {
             )) {
                 ForEach(WidgetStyle.allCases) { Text($0.label).tag($0) }
             }
-            Toggle("Show in Menu Bar", isOn: Binding(
+            Toggle(isOn: Binding(
                 get: { item.instance.inMenuBar },
                 set: { on in Task { await model.setWidgetInMenuBar(item.id, on) } }
-            ))
+            )) { NewLabel(title: "Show in Menu Bar", feature: .menuBarWidgets, model: model) }
             .disabled(!model.canShowWidget(item.id, inMenuBar: true))
             .help("The menu bar holds \(WidgetSurfaces.menuBarLimit) widgets. macOS hides items that do not fit, behind the notch on Macs that have one.")
             if model.hasNotch {
-                Toggle("Show in Notch", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { item.instance.inNotch },
                     set: { on in Task { await model.setWidgetInNotch(item.id, on) } }
-                ))
+                )) { NewLabel(title: "Show in Notch", feature: .notchShelf, model: model) }
                 .disabled(!model.canShowWidget(item.id, inMenuBar: false) || !model.notchShelfEnabled)
                 .help("The shelf under the notch holds \(WidgetSurfaces.notchLimit) widgets.")
             }

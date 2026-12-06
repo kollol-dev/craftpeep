@@ -280,7 +280,7 @@ private struct SourcesSettings: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button("Add a Page…") { addingPage = true }
+                    Button { addingPage = true } label: { NewLabel(title: "Add a Page…", feature: .pageSources, model: model) }
                         .help("Follow a site that has no feed by reading one of its pages")
                     Button("Import OPML…") { importing = true }
                         .help("Add the feeds listed in a subscription file exported from another reader")

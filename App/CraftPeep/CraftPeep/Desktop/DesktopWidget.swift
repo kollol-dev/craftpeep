@@ -790,12 +790,14 @@ struct DesktopWidgetView: View {
                     set: { on in Task { await model.setWidgetInMenuBar(instanceID, on) } }
                 ))
                 .disabled(!model.canShowWidget(instanceID, inMenuBar: true))
+                .badge(model.isNew(.menuBarWidgets) ? Text("NEW") : nil)
                 if model.hasNotch {
                     Toggle("Show in Notch", isOn: Binding(
                         get: { item?.instance.inNotch == true },
                         set: { on in Task { await model.setWidgetInNotch(instanceID, on) } }
                     ))
                     .disabled(!model.canShowWidget(instanceID, inMenuBar: false))
+                    .badge(model.isNew(.notchShelf) ? Text("NEW") : nil)
                 }
                 Toggle("Keep on Top", isOn: Binding(
                     get: { item?.keepsOnTop == true },
