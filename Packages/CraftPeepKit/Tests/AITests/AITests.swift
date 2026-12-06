@@ -613,4 +613,59 @@ struct FeatureHarness {
         try store.setSecret(nil, for: "a")
         #expect(try store.secret(for: "a") == nil)
     }
+
+    /// Regression: the app read every saved key on the main thread at launch just to show which were set.
+    /// When the app's signature changed, macOS asked for Keychain permission and the app froze until answered.
+    @MainActor @Test func checkingWhichKeysAreSavedNeverReadsAKeyOrBlocksTheMainThread() async throws {
+        let store = RecordingSecretStore()
+        try store.setSecret("not-a-real-key", for: AIGateway.keyAccount(for: .openAICompatible))
+
+        let kinds = await AIGateway.savedKeyKinds(in: store)
+
+        #expect(kinds == [.openAICompatible])
+        #expect(store.reads == 0)
+        #expect(!store.calledOnMainThread)
+    }
+
+    @MainActor @Test func storingAKeyHappensAwayFromTheMainThread() async throws {
+        let store = RecordingSecretStore()
+        try await AIGateway.storeKey("not-a-real-key", for: .anthropic, in: store)
+        #expect(await AIGateway.savedKeyKinds(in: store) == [.anthropic])
+        try await AIGateway.storeKey(nil, for: .anthropic, in: store)
+        #expect(await AIGateway.savedKeyKinds(in: store).isEmpty)
+        #expect(!store.calledOnMainThread)
+    }
+}
+
+/// Counts reads of the secret itself and notes any call made on the main thread.
+private final class RecordingSecretStore: SecretStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String: String] = [:]
+    private var readCount = 0
+    private var onMain = false
+    private var setupDone = false
+
+    var reads: Int { lock.withLock { readCount } }
+    var calledOnMainThread: Bool { lock.withLock { onMain } }
+
+    private func note() {
+        let main = Thread.isMainThread
+        lock.withLock { if setupDone && main { onMain = true } }
+    }
+
+    func secret(for account: String) throws -> String? {
+        note()
+        return lock.withLock { readCount += 1; return values[account] }
+    }
+
+    func hasSecret(for account: String) throws -> Bool {
+        note()
+        return lock.withLock { values[account]?.isEmpty == false }
+    }
+
+    func setSecret(_ secret: String?, for account: String) throws {
+        note()
+        // The test's own setup writes directly; every call after the first comes through AIGateway.
+        lock.withLock { values[account] = secret; setupDone = true }
+    }
 }

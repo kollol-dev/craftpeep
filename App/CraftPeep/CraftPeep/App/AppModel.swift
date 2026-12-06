@@ -1345,9 +1345,7 @@ final class AppModel {
 
     func refreshAIStatus() async {
         guard let services else { return }
-        savedKeyKinds = Set(ProviderKind.allCases.filter {
-            (try? services.secrets.secret(for: AIGateway.keyAccount(for: $0)))?.isEmpty == false
-        })
+        savedKeyKinds = await AIGateway.savedKeyKinds(in: services.secrets)
         aiUsageToday = (try? await services.usage.totals(since: Calendar.current.startOfDay(for: Date()))) ?? AIUsageTotals()
         briefing = try? await services.briefings.todaysBriefing()
     }
@@ -1398,7 +1396,7 @@ final class AppModel {
     func saveKey(_ key: String, for kind: ProviderKind) async -> String? {
         guard let services else { return "CraftPeep is not running." }
         do {
-            try services.secrets.setSecret(key.trimmingCharacters(in: .whitespacesAndNewlines), for: AIGateway.keyAccount(for: kind))
+            try await AIGateway.storeKey(key.trimmingCharacters(in: .whitespacesAndNewlines), for: kind, in: services.secrets)
         } catch {
             return "The Keychain did not accept the key."
         }
@@ -1408,7 +1406,7 @@ final class AppModel {
 
     func removeKey(for kind: ProviderKind) async {
         guard let services else { return }
-        try? services.secrets.setSecret(nil, for: AIGateway.keyAccount(for: kind))
+        try? await AIGateway.storeKey(nil, for: kind, in: services.secrets)
         await refreshAIStatus()
     }
 

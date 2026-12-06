@@ -5,8 +5,13 @@ import Security
 // MARK: - Secrets
 
 /// Where API keys live. Never a file, never a log, never an export.
+/// Calls block (the Keychain may ask the user for permission), so callers on the main actor go through
+/// the async helpers on `AIGateway` rather than calling these directly.
 public protocol SecretStore: Sendable {
     func secret(for account: String) throws -> String?
+    /// Whether a non-empty secret is stored, without reading it. Reading a Keychain item can make macOS
+    /// ask the user for permission; asking whether it exists does not.
+    func hasSecret(for account: String) throws -> Bool
     func setSecret(_ secret: String?, for account: String) throws
 }
 
@@ -30,6 +35,18 @@ public struct KeychainSecretStore: SecretStore {
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = item as? Data else { throw KeychainError(status: status) }
         return String(data: data, encoding: .utf8)
+    }
+
+    public func hasSecret(for account: String) throws -> Bool {
+        var query = query(account)
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+        // setSecret never stores an empty value, so an item that exists holds a key.
+        return true
     }
 
     public func setSecret(_ secret: String?, for account: String) throws {
@@ -57,6 +74,10 @@ public final class InMemorySecretStore: SecretStore, @unchecked Sendable {
 
     public func secret(for account: String) throws -> String? {
         lock.withLock { values[account] }
+    }
+
+    public func hasSecret(for account: String) throws -> Bool {
+        lock.withLock { values[account]?.isEmpty == false }
     }
 
     public func setSecret(_ secret: String?, for account: String) throws {
@@ -180,6 +201,21 @@ public struct AIGateway: Sendable {
             await log(.error)
             throw error
         }
+    }
+
+    /// Which providers have a key saved. Never reads a key, so it never makes macOS ask for permission,
+    /// and runs away from the caller's actor, so a slow Keychain cannot hold up the interface.
+    public static func savedKeyKinds(in secrets: any SecretStore) async -> Set<ProviderKind> {
+        await Task.detached {
+            Set(ProviderKind.allCases.filter { (try? secrets.hasSecret(for: keyAccount(for: $0))) == true })
+        }.value
+    }
+
+    /// Stores or, with nil, removes a provider's key, away from the caller's actor.
+    public static func storeKey(_ key: String?, for kind: ProviderKind, in secrets: any SecretStore) async throws {
+        try await Task.detached {
+            try secrets.setSecret(key, for: keyAccount(for: kind))
+        }.value
     }
 
     private func makeProvider(_ configuration: ProviderConfiguration) throws -> any AIProvider {
