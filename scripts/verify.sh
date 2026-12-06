@@ -127,7 +127,9 @@ import re, sys
 
 def migrations(path):
     text = open(path, encoding="utf-8").read()
-    marks = list(re.finditer(r'registerMigration\("([^"]+)"\)', text))
+    # Each block runs from its registerMigration statement to the start of the next one, so adding a
+    # migration after the last shipped one leaves that one's text unchanged.
+    marks = list(re.finditer(r'\bmigrator\.registerMigration\("([^"]+)"\)', text))
     end = text.find("return migrator")
     blocks = {}
     for i, mark in enumerate(marks):

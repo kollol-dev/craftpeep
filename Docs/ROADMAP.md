@@ -323,7 +323,9 @@ Not checked by operating the app: the icon in the Dock and Finder, the menu bar 
 
 ### M7 Desktop experience
 
-- [ ] Multi-display placement, saved layouts, always-on-top, stacks if still wanted
+- [x] Multi-display placement (0.3.0)
+- [x] Canvas, Phase 1: snapping and no overlap, Arrange with Undo, Lock Widget Positions, Hide All, Keep on Top with Click Through (schema v15), Glass style, widget layout files with Restore Previous Widgets. Geometry and layout files covered by `DesktopLayoutTests`; v14 upgrade by `MigrationTests`
+- [ ] Canvas, Phase 2: any widget as a menu bar item, Glance overlay on a chosen shortcut, stacks
 - [ ] Notifications for high-priority clusters, with a strict default threshold
 - [ ] Global shortcut
 - [ ] Hands-on review of Kakuchi's canvas behaviour before designing this
