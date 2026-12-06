@@ -39,7 +39,7 @@ public enum StarterDesktops {
                                settings: [String: WidgetSettingValue] = [:]) -> WidgetLayoutFile.Widget {
         WidgetLayoutFile.Widget(widget: id, settings: settings, size: size, style: "automatic", tint: "blue",
                                 displays: "one", x: nil, y: nil, placements: [:], layer: "desktop",
-                                clickThrough: false, docked: nil)
+                                clickThrough: false, docked: nil, textSize: nil)
     }
 }
 

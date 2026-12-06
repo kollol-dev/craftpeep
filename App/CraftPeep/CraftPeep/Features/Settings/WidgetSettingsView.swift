@@ -68,7 +68,12 @@ struct WidgetSettingsView: View {
             }
 
             Section("Gallery") {
-                ForEach(model.gallery, id: \.id) { definition in
+                let available = availableWidgets
+                if available.isEmpty {
+                    Text("Every widget is on your desktop. Widgets with settings can be added again from their row above.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(available, id: \.id) { definition in
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(definition.name)
@@ -98,13 +103,19 @@ struct WidgetSettingsView: View {
             }
 
             Section {
-                Text("Widgets sit on the desktop, behind your windows, on every Space. Drag one to move it; right-click it for its size and to remove it. Widgets read what CraftPeep has already stored. They make no network requests of their own, use no AI, and cannot run anything.")
+                Text("Widgets sit on the desktop, behind your windows, on every Space. Drag one to move it; right-click it for its size, text size and to remove it. Widgets read what CraftPeep has already stored. They make no network requests of their own, use no AI, and cannot run anything.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .task { await model.loadGalleryPreviews() }
+    }
+
+    /// The gallery without widgets already on the desktop; those are managed from their row instead.
+    private var availableWidgets: [WidgetDefinition] {
+        let placed = Set(model.widgets.map(\.definition.id))
+        return model.gallery.filter { !placed.contains($0.id) }
     }
 
     private func build() {
@@ -184,6 +195,23 @@ private struct WidgetInstanceRow: View {
             .frame(width: full.width * scale, height: full.height * scale, alignment: .topLeading)
             .allowsHitTesting(false)
             .accessibilityLabel("Preview of \(item.definition.name) as it looks on the desktop")
+            .overlay(alignment: .topLeading) {
+                Button {
+                    Task { await model.removeWidget(item.id) }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 20, height: 20)
+                        .background(.regularMaterial, in: Circle())
+                        .overlay(Circle().strokeBorder(.primary.opacity(0.15)))
+                        .shadow(color: .black.opacity(0.2), radius: 1.5, y: 0.5)
+                }
+                .buttonStyle(.plain)
+                .offset(x: -8, y: -8)
+                .help("Remove from Desktop")
+                .accessibilityLabel("Remove \(item.definition.name) from the desktop")
+            }
     }
 
     private var controls: some View {
@@ -195,13 +223,23 @@ private struct WidgetInstanceRow: View {
                 if let onChangeWithWords {
                     Button("Change with Words…", action: onChangeWithWords)
                 }
-                Button("Remove", role: .destructive) { Task { await model.removeWidget(item.id) } }
+                // A widget with settings can sensibly be on the desktop twice, for example two folders.
+                if !(item.definition.settings ?? []).isEmpty {
+                    Button("Add Another") { Task { await model.addWidget(item.definition) } }
+                        .help("Add a second \(item.definition.name) widget, to set up differently")
+                }
             }
             Picker("Size", selection: Binding(
                 get: { item.size },
                 set: { size in Task { await model.setWidgetSize(item.id, size) } }
             )) {
                 ForEach(item.definition.sizes ?? [.small, .medium, .large], id: \.self) { Text($0.label).tag($0) }
+            }
+            Picker("Text Size", selection: Binding(
+                get: { item.appearance.textSize },
+                set: { textSize in Task { await model.setWidgetTextSize(item.id, textSize) } }
+            )) {
+                ForEach(WidgetTextScale.allCases) { Text($0.label).tag($0) }
             }
             Picker("Appearance", selection: Binding(
                 get: { item.appearance.style },

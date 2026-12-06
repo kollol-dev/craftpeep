@@ -326,6 +326,7 @@ Not checked by operating the app: the icon in the Dock and Finder, the menu bar 
 - [x] Multi-display placement (0.3.0)
 - [x] Canvas, Phase 1: snapping and no overlap, Arrange with Undo, Lock Widget Positions, Hide All, Keep on Top with Click Through (schema v15), Glass style, widget layout files with Restore Previous Widgets. Geometry and layout files covered by `DesktopLayoutTests`; v14 upgrade by `MigrationTests`
 - [x] Widget manager, Phase A: edge docking with tabs (schema v16), pop-in, one-click desktops with three starters, Reset Widgets. Geometry, starters and names covered by `DesktopLayoutTests`; v15 upgrade by `MigrationTests`
+- [x] Widget manager follow-ups: Tidy Up glides widgets together, per-widget text size (schema v17), gallery without widgets already placed, remove button on cards. Layout files and text size covered by `DesktopLayoutTests`; v16 upgrade by `MigrationTests`
 - [ ] Widget manager, Phase B: any widget as a menu bar item; notch shelf
 - [ ] Widget manager, Phase C: AI-written widget files and widget search; page sources for sites without feeds (needs an ADR amending invariant 9)
 - Not planned: widgets on the lock screen. macOS offers third-party apps no supported way to show them there (decided 6 December 2026)

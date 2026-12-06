@@ -54,15 +54,19 @@ public struct WidgetInstance: Sendable, Equatable, Identifiable {
     /// "left" or "right" when the widget has been flicked off that edge of its display and shows only as
     /// a tab; nil when it is on screen. `x` and `y` keep where it goes back to.
     public var docked: String?
+    /// A `WidgetTextScale` raw value: how large the widget's text is drawn.
+    public var textSize: String
     public var createdAt: Date
 
     public init(
         id: String, widgetID: String, settings: [String: WidgetSettingValue] = [:], size: String = "medium",
         x: Double? = nil, y: Double? = nil, style: String = "automatic", tint: String = "blue",
         displays: String = "one", placements: [String: [Double]] = [:], layer: String = "desktop",
-        clickThrough: Bool = false, docked: String? = nil, createdAt: Date
+        clickThrough: Bool = false, docked: String? = nil, textSize: String = WidgetTextScale.standard.rawValue,
+        createdAt: Date
     ) {
         self.docked = docked
+        self.textSize = textSize
         self.layer = layer
         self.clickThrough = clickThrough
         self.displays = displays
@@ -84,4 +88,38 @@ public protocol WidgetInstanceRepository: Sendable {
     func allInstances() async throws -> [WidgetInstance]
     func save(_ instance: WidgetInstance) async throws
     func delete(instanceID: String) async throws
+}
+
+/// How large a widget's text is drawn. Widget sizes stay fixed, so larger text shows less and cuts off
+/// with an ellipsis rather than spilling out.
+public enum WidgetTextScale: String, CaseIterable, Sendable, Identifiable {
+    case small
+    case standard = "default"
+    case large
+    case extraLarge = "extra-large"
+
+    public var id: String { rawValue }
+
+    /// Unknown stored values are drawn at the usual size.
+    public init(stored: String) {
+        self = WidgetTextScale(rawValue: stored) ?? .standard
+    }
+
+    public var scale: Double {
+        switch self {
+        case .small: 0.88
+        case .standard: 1
+        case .large: 1.15
+        case .extraLarge: 1.3
+        }
+    }
+
+    public var label: String {
+        switch self {
+        case .small: "Small"
+        case .standard: "Default"
+        case .large: "Large"
+        case .extraLarge: "Extra Large"
+        }
+    }
 }

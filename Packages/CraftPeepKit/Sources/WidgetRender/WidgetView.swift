@@ -17,10 +17,37 @@ private struct WidgetPictureKey: EnvironmentKey {
     static let defaultValue = WidgetPictureProvider.placeholder
 }
 
+private struct WidgetTextScaleKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 1
+}
+
 extension EnvironmentValues {
     public var widgetPicture: WidgetPictureProvider {
         get { self[WidgetPictureKey.self] }
         set { self[WidgetPictureKey.self] = newValue }
+    }
+
+    /// How much larger or smaller than usual a widget's text is drawn; 1 is the usual size.
+    public var widgetTextScale: CGFloat {
+        get { self[WidgetTextScaleKey.self] }
+        set { self[WidgetTextScaleKey.self] = newValue }
+    }
+}
+
+/// macOS's sizes for the text styles widgets use, so text can be scaled from them. At a scale of 1 the
+/// result matches the text style itself.
+enum WidgetTextMetrics {
+    static func pointSize(_ style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: 26
+        case .title: 22
+        case .title2: 17
+        case .title3: 15
+        case .headline, .body: 13
+        case .callout: 12
+        case .subheadline: 11
+        default: 10 // footnote, caption, caption2
+        }
     }
 }
 
@@ -48,6 +75,7 @@ private struct NodeView: View {
     let accent: Color
     let onAction: (RenderAction) -> Void
     @Environment(\.widgetPicture) private var picture
+    @Environment(\.widgetTextScale) private var textScale
 
     var body: some View {
         styled
@@ -113,7 +141,7 @@ private struct NodeView: View {
                 .accessibilityHidden(true)
         case .badge:
             Text(node.text ?? "")
-                .font(.system(.caption2, design: .rounded, weight: .semibold))
+                .font(.system(size: WidgetTextMetrics.pointSize(.caption2) * textScale, weight: .semibold, design: .rounded))
                 .foregroundStyle(node.color?.style(accent: accent) ?? AnyShapeStyle(.secondary))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
@@ -169,7 +197,7 @@ private struct NodeView: View {
         case "monospaced": .monospaced
         default: .default
         }
-        return .system(style, design: design, weight: weight)
+        return .system(size: WidgetTextMetrics.pointSize(style) * textScale, weight: weight, design: design)
     }
 
     private var horizontal: HorizontalAlignment {

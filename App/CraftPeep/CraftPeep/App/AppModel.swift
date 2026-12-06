@@ -998,6 +998,10 @@ final class AppModel {
         await updateWidget(id) { $0.size = size.rawValue }
     }
 
+    func setWidgetTextSize(_ id: String, _ textSize: WidgetTextScale) async {
+        await updateWidget(id) { $0.textSize = textSize.rawValue }
+    }
+
     func setWidgetSetting(_ id: String, key: String, value: WidgetSettingValue) async {
         await updateWidget(id) { $0.settings[key] = value }
     }

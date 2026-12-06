@@ -34,9 +34,9 @@ struct WidgetCanvasMenu: View {
             }
         }
         Divider()
-        Button("Arrange Widgets") { Task { await model.arrangeWidgets() } }
+        Button("Tidy Up Widgets") { Task { await model.arrangeWidgets() } }
             .disabled(model.widgets.isEmpty)
-        Button("Undo Arrange") { Task { await model.undoArrangeWidgets() } }
+        Button("Undo Tidy Up") { Task { await model.undoArrangeWidgets() } }
             .disabled(!model.canUndoArrange)
         Divider()
         Toggle("Lock Widget Positions", isOn: Binding(

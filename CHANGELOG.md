@@ -2,6 +2,17 @@
 
 Significant changes, newest first.
 
+## Unreleased
+
+### Added
+
+- Text size for each widget: Small, Default, Large or Extra Large, from the widget's right-click menu or Settings → Widgets. Larger text shows fewer rows.
+
+### Changed
+
+- Arrange Widgets is now Tidy Up Widgets, and the widgets glide into place together instead of one after another.
+- Settings → Widgets: widgets already on your desktop leave the gallery and appear only under On your desktop, where a cross at the top-left of each one removes it. Widgets with settings, like the News list, have Add Another for a second copy.
+
 ## 0.5.0 — 6 December 2026
 
 ### Added

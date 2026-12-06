@@ -242,6 +242,7 @@ private struct Store {
         first.layer = "top"
         first.clickThrough = true
         first.docked = "right"
+        first.textSize = "extra-large"
         try await repository.save(first)
         #expect(try await repository.allInstances().first == first)
 

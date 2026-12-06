@@ -117,4 +117,19 @@ import Testing
         #expect(widget.layer == "top" && widget.clickThrough)
         #expect(widget.docked == nil)
     }
+
+    @Test func aVersionSixteenWidgetKeepsItsDockAndGetsTheUsualTextSize() async throws {
+        let (directory, file) = try oldDatabase(upTo: "v16-widget-docked") { db in
+            try db.execute(sql: """
+                INSERT INTO widget_instance (id, widget_id, settings, size, x, y, created_at, style, tint, displays, placements, layer, click_through, docked)
+                VALUES ('w1', 'com.craftpeep.top-story', '{}', 'small', 5, 6, ?, 'dark', 'pink', 'one', '{}', 'desktop', 0, 'left');
+                """, arguments: [retrieved])
+        }
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let widget = try #require(try await GRDBWidgetInstanceRepository(database: AppDatabase(url: file)).allInstances().first)
+        #expect(widget.size == "small" && widget.x == 5 && widget.y == 6 && widget.style == "dark")
+        #expect(widget.docked == "left")
+        #expect(widget.textSize == "default")
+    }
 }

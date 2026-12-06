@@ -89,18 +89,21 @@ enum WidgetTint: String, CaseIterable, Identifiable {
 struct WidgetAppearance: Equatable {
     var style: WidgetStyle
     var tint: WidgetTint
+    var textSize: WidgetTextScale = .standard
 
     static let standard = WidgetAppearance(style: .automatic, tint: .blue)
 
-    init(style: WidgetStyle, tint: WidgetTint) {
+    init(style: WidgetStyle, tint: WidgetTint, textSize: WidgetTextScale = .standard) {
         self.style = style
         self.tint = tint
+        self.textSize = textSize
     }
 
     /// Unknown stored values fall back to the defaults rather than failing.
     init(_ instance: WidgetInstance) {
         style = WidgetStyle(rawValue: instance.style) ?? .automatic
         tint = WidgetTint(rawValue: instance.tint) ?? .blue
+        textSize = WidgetTextScale(stored: instance.textSize)
     }
 
     /// Light, dark and tinted widgets look the same whatever the Mac is set to; the others follow it.
@@ -305,8 +308,8 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Windows mid-way through appearing; their animated moves are not drags.
-    private var revealing: Set<ObjectIdentifier> = []
+    /// Windows mid-way through appearing or gliding into place; their animated moves are not drags.
+    private var animating: Set<ObjectIdentifier> = []
 
     /// Brings widgets on screen one after another, top-right first: each fades in and rises a little.
     /// With Reduce Motion on they only fade.
@@ -318,7 +321,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
         var steps: [() -> Void] = []
         for panel in ordered {
             let target = panel.frame.origin
-            revealing.insert(ObjectIdentifier(panel))
+            animating.insert(ObjectIdentifier(panel))
             panel.alphaValue = 0
             movingProgrammatically = true
             panel.setFrameOrigin(NSPoint(x: target.x, y: target.y - rise))
@@ -332,7 +335,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
                     if rise > 0 { panel.animator().setFrameOrigin(target) }
                 } completionHandler: {
                     MainActor.assumeIsolated {
-                        self?.revealing.remove(ObjectIdentifier(panel))
+                        self?.animating.remove(ObjectIdentifier(panel))
                         // Make sure it ends exactly where it belongs.
                         if panel.frame.origin != target {
                             self?.movingProgrammatically = true
@@ -542,7 +545,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
 
     func windowDidMove(_ notification: Notification) {
         guard !movingProgrammatically, let moved = notification.object as? NSPanel,
-              !revealing.contains(ObjectIdentifier(moved)),
+              !animating.contains(ObjectIdentifier(moved)),
               let key = panels.first(where: { $0.value === moved })?.key else { return }
         // A drag moves the window many times; snapping waits until the mouse is up and it has stopped.
         beforeArrange = [:]
@@ -594,7 +597,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
     /// Lays every display's widgets out in a grid from its top-right corner, remembering where they were.
     func arrange() async {
         // Widgets still popping in would be moved back to where they were appearing; let them finish.
-        for _ in 0..<40 where !revealing.isEmpty {
+        for _ in 0..<40 where !animating.isEmpty {
             try? await Task.sleep(for: .milliseconds(50))
         }
         var before: [PanelKey: NSPoint] = [:]
@@ -609,9 +612,9 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
                 moves.append((entry.key, entry.value, frame.origin))
             }
         }
-        for (_, panel, origin) in moves { move(panel, to: origin, animate: true) }
-        for (key, panel, _) in moves {
-            await model?.widgetMoved(key.instanceID, to: panel.frame.origin, display: key.display)
+        glide(moves.map { ($0.1, $0.2) })
+        for (key, _, origin) in moves {
+            await model?.widgetMoved(key.instanceID, to: origin, display: key.display)
         }
         beforeArrange = before
     }
@@ -620,11 +623,44 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
     func undoArrange() async {
         let before = beforeArrange
         beforeArrange = [:]
-        for (key, origin) in before {
-            guard let panel = panels[key] else { continue }
-            move(panel, to: origin, animate: true)
+        let moves = before.compactMap { key, origin in panels[key].map { (key, $0, origin) } }
+        glide(moves.map { ($0.1, $0.2) })
+        for (key, _, origin) in moves {
             await model?.widgetMoved(key.instanceID, to: origin, display: key.display)
         }
+    }
+
+    /// Moves windows to new places together, each starting a moment after the one before, top-right first,
+    /// so a tidy-up reads as one motion. Nothing waits for it. With Reduce Motion on they jump.
+    private func glide(_ moves: [(NSPanel, NSPoint)]) {
+        let ordered = moves
+            .filter { $0.0.frame.origin != $0.1 }
+            .sorted { a, b in
+                a.1.y != b.1.y ? a.1.y > b.1.y : a.1.x > b.1.x
+            }
+        guard !Self.reduceMotion else {
+            for (panel, origin) in ordered { move(panel, to: origin, animate: false) }
+            return
+        }
+        var steps: [() -> Void] = []
+        for (panel, target) in ordered {
+            animating.insert(ObjectIdentifier(panel))
+            steps.append { [weak self] in
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.42
+                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
+                    panel.animator().setFrame(NSRect(origin: target, size: panel.frame.size), display: true)
+                } completionHandler: {
+                    MainActor.assumeIsolated {
+                        self?.animating.remove(ObjectIdentifier(panel))
+                        if panel.frame.origin != target {
+                            self?.move(panel, to: target, animate: false)
+                        }
+                    }
+                }
+            }
+        }
+        Self.runStaggered(steps[...], interval: 0.04)
     }
 
     /// A display's lasting identifier, so a copy returns to the same place when that display does.
@@ -736,6 +772,14 @@ struct DesktopWidgetView: View {
                         Toggle(size.label, isOn: Binding(
                             get: { item?.size == size },
                             set: { if $0 { Task { await model.setWidgetSize(instanceID, size) } } }
+                        ))
+                    }
+                }
+                Menu("Text Size") {
+                    ForEach(WidgetTextScale.allCases) { textSize in
+                        Toggle(textSize.label, isOn: Binding(
+                            get: { item?.appearance.textSize == textSize },
+                            set: { if $0 { Task { await model.setWidgetTextSize(instanceID, textSize) } } }
                         ))
                     }
                 }
@@ -958,6 +1002,7 @@ struct DesktopWidgetContent: View {
             // Longer lists scroll; rows and their pictures are made only as they come into view.
             ScrollView(.vertical) {
                 WidgetView(node: node, accent: appearance.accent, onAction: perform)
+                    .environment(\.widgetTextScale, appearance.textSize.scale)
                     .padding(.bottom, 30)
             }
             .scrollIndicators(.never)
