@@ -315,7 +315,8 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             a.frame.maxY != b.frame.maxY ? a.frame.maxY > b.frame.maxY : a.frame.maxX > b.frame.maxX
         }
         let rise: CGFloat = Self.reduceMotion ? 0 : 10
-        for (index, panel) in ordered.enumerated() {
+        var steps: [() -> Void] = []
+        for panel in ordered {
             let target = panel.frame.origin
             revealing.insert(ObjectIdentifier(panel))
             panel.alphaValue = 0
@@ -323,7 +324,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             panel.setFrameOrigin(NSPoint(x: target.x, y: target.y - rise))
             movingProgrammatically = false
             panel.orderFront(nil)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.07 * Double(index)) { [weak self] in
+            steps.append { [weak self] in
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = 0.28
                     context.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -341,6 +342,20 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
                     }
                 }
             }
+        }
+        Self.runStaggered(steps[...], interval: 0.07)
+    }
+
+    /// Runs each step `interval` after the previous one actually ran. Chaining, rather than scheduling every
+    /// step up front, keeps the gaps when the main thread is busy laying out new windows: up-front deadlines
+    /// all fall due during the stall and fire together.
+    private static func runStaggered(_ steps: ArraySlice<() -> Void>, interval: TimeInterval) {
+        guard let first = steps.first else { return }
+        DispatchQueue.main.async {
+            first()
+            let rest = steps.dropFirst()
+            guard !rest.isEmpty else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + interval) { runStaggered(rest, interval: interval) }
         }
     }
 
