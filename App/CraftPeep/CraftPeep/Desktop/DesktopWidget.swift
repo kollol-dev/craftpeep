@@ -42,6 +42,8 @@ enum WidgetStyle: String, CaseIterable, Identifiable {
     case clear
     /// Filled with the widget's colour.
     case tinted
+    /// Liquid Glass on macOS 26 and later; the translucent material of Automatic on earlier systems.
+    case glass
 
     var id: String { rawValue }
 
@@ -52,6 +54,7 @@ enum WidgetStyle: String, CaseIterable, Identifiable {
         case .dark: "Dark"
         case .clear: "Clear"
         case .tinted: "Tinted"
+        case .glass: "Glass"
         }
     }
 }
@@ -101,7 +104,7 @@ struct WidgetAppearance: Equatable {
         switch style {
         case .light: .light
         case .dark, .tinted: .dark
-        case .automatic, .clear: nil
+        case .automatic, .clear, .glass: nil
         }
     }
 
@@ -127,6 +130,12 @@ struct WidgetAppearance: Equatable {
             shape.fill(Color(white: 0.11))
         case .clear:
             shape.fill(.ultraThinMaterial.opacity(0.55))
+        case .glass:
+            if #available(macOS 26, *) {
+                Color.clear.glassEffect(.regular, in: shape)
+            } else {
+                shape.fill(.regularMaterial)
+            }
         case .tinted:
             shape.fill(LinearGradient(
                 colors: [tint.color.mix(with: .white, by: 0.12), tint.color.mix(with: .black, by: 0.22)],
