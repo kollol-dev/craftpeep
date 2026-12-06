@@ -1,4 +1,5 @@
 import AppKit
+import DesktopLayout
 import Domain
 import SwiftUI
 import WidgetBuilder
@@ -174,6 +175,31 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
     private var lastItems: [DesktopWidgetItem] = []
     private weak var model: AppModel?
     private var screenObserver: NSObjectProtocol?
+    /// A pending settle per window, restarted by every move so a drag is left alone until it ends.
+    private var settleTasks: [PanelKey: Task<Void, Never>] = [:]
+    /// Set while this controller moves windows itself, so those moves are not treated as drags.
+    private var movingProgrammatically = false
+    /// Where every window was before the last Arrange, for Undo Arrange.
+    private var beforeArrange: [PanelKey: NSPoint] = [:] {
+        didSet { if beforeArrange.isEmpty != oldValue.isEmpty { onUndoArrangeChange?(!beforeArrange.isEmpty) } }
+    }
+    /// Told when Undo Arrange becomes available or stops being available.
+    var onUndoArrangeChange: ((Bool) -> Void)?
+
+    /// Widgets cannot be dragged while locked.
+    var locked = false {
+        didSet { for panel in panels.values { panel.isMovableByWindowBackground = !locked } }
+    }
+
+    /// Hidden widgets keep their windows, just off screen.
+    var hidden = false {
+        didSet {
+            guard hidden != oldValue else { return }
+            for panel in panels.values { hidden ? panel.orderOut(nil) : panel.orderFront(nil) }
+        }
+    }
+
+    var canUndoArrange: Bool { !beforeArrange.isEmpty }
 
     func sync(model: AppModel, items: [DesktopWidgetItem]) {
         self.model = model
@@ -195,21 +221,27 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
             panel.orderOut(nil)
             panels[key] = nil
             sizes[key] = nil
+            settleTasks.removeValue(forKey: key)?.cancel()
+            beforeArrange[key] = nil
         }
         for (index, (key, item, screen)) in wanted.enumerated() {
             if let panel = panels[key] {
                 if sizes[key] != item.size {
                     // Keep the top-left corner where the user put it when the size changes.
                     let top = panel.frame.maxY
+                    movingProgrammatically = true
                     panel.setContentSize(item.size.contentSize)
                     panel.setFrameTopLeftPoint(NSPoint(x: panel.frame.minX, y: top))
+                    movingProgrammatically = false
+                    // A bigger widget may now cover a neighbour.
+                    settle(key, after: .zero)
                 }
             } else {
                 let origin = screen.map { Self.origin(for: item.instance, size: item.size.contentSize, on: $0, display: key.display ?? "") }
                     ?? Self.origin(for: item.instance, size: item.size.contentSize, index: index)
                 let panel = makePanel(model: model, item: item, origin: origin)
                 panels[key] = panel
-                panel.orderFront(nil)
+                if !hidden { panel.orderFront(nil) }
             }
             sizes[key] = item.size
         }
@@ -242,7 +274,7 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
+        panel.isMovableByWindowBackground = !locked
         panel.contentView = NSHostingView(
             rootView: DesktopWidgetView(model: model, instanceID: item.id)
                 .environment(\.imageStore, model.images)
@@ -254,10 +286,71 @@ final class DesktopWidgetController: NSObject, NSWindowDelegate {
     }
 
     func windowDidMove(_ notification: Notification) {
-        guard let moved = notification.object as? NSPanel,
+        guard !movingProgrammatically, let moved = notification.object as? NSPanel,
               let key = panels.first(where: { $0.value === moved })?.key else { return }
-        let origin = moved.frame.origin
-        Task { await model?.widgetMoved(key.instanceID, to: origin, display: key.display) }
+        // A drag moves the window many times; snapping waits until the mouse is up and it has stopped.
+        beforeArrange = [:]
+        settle(key, after: .milliseconds(180))
+    }
+
+    /// Snaps a window into place once it has stopped moving, then stores where it ended up.
+    private func settle(_ key: PanelKey, after delay: Duration) {
+        settleTasks[key]?.cancel()
+        settleTasks[key] = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            while NSEvent.pressedMouseButtons != 0 {
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+            guard !Task.isCancelled, let self, let panel = self.panels[key] else { return }
+            self.settleTasks[key] = nil
+            let screen = panel.screen ?? NSScreen.main
+            if let screen {
+                let others = self.panels
+                    .filter { $0.key != key && $0.value.isVisible && $0.value.screen == screen }
+                    .map(\.value.frame)
+                let target = DesktopLayout.settle(panel.frame, among: others, in: screen.visibleFrame)
+                if target != panel.frame { self.move(panel, to: target.origin, animate: true) }
+            }
+            await self.model?.widgetMoved(key.instanceID, to: panel.frame.origin, display: key.display)
+        }
+    }
+
+    private func move(_ panel: NSPanel, to origin: NSPoint, animate: Bool) {
+        movingProgrammatically = true
+        panel.setFrame(NSRect(origin: origin, size: panel.frame.size), display: true, animate: animate)
+        movingProgrammatically = false
+    }
+
+    /// Lays every display's widgets out in a grid from its top-right corner, remembering where they were.
+    func arrange() async {
+        var before: [PanelKey: NSPoint] = [:]
+        var moves: [(PanelKey, NSPanel, NSPoint)] = []
+        let visible = panels.filter { $0.value.isVisible }
+        let byScreen = Dictionary(grouping: visible) { $0.value.screen ?? NSScreen.main }
+        for (screen, entries) in byScreen {
+            guard let screen else { continue }
+            let frames = entries.map(\.value.frame)
+            for (entry, frame) in zip(entries, DesktopLayout.arrange(frames, in: screen.visibleFrame)) {
+                before[entry.key] = entry.value.frame.origin
+                moves.append((entry.key, entry.value, frame.origin))
+            }
+        }
+        for (_, panel, origin) in moves { move(panel, to: origin, animate: true) }
+        for (key, panel, _) in moves {
+            await model?.widgetMoved(key.instanceID, to: panel.frame.origin, display: key.display)
+        }
+        beforeArrange = before
+    }
+
+    /// Puts every window back where it was before the last Arrange.
+    func undoArrange() async {
+        let before = beforeArrange
+        beforeArrange = [:]
+        for (key, origin) in before {
+            guard let panel = panels[key] else { continue }
+            move(panel, to: origin, animate: true)
+            await model?.widgetMoved(key.instanceID, to: origin, display: key.display)
+        }
     }
 
     /// A display's lasting identifier, so a copy returns to the same place when that display does.
@@ -373,6 +466,8 @@ struct DesktopWidgetView: View {
                     }
                 }
                 Button("Widget Settings…") { showSettings() }
+                Divider()
+                WidgetCanvasMenu(model: model)
                 Divider()
                 Button("Remove from Desktop", role: .destructive) {
                     Task { await model.removeWidget(instanceID) }

@@ -124,6 +124,11 @@ final class AppModel {
     private(set) var gallery: [WidgetDefinition] = []
     private(set) var galleryPreviews: [String: DesktopWidgetState] = [:]
     private var widgetStoryIDs: [String: Int64] = [:]
+    /// Whether widgets can be dragged. Remembered between launches.
+    private(set) var widgetsLocked = UserDefaults.standard.bool(forKey: "widgets.locked")
+    /// Whether widgets are hidden from the desktop. Remembered between launches.
+    private(set) var widgetsHidden = UserDefaults.standard.bool(forKey: "widgets.hidden")
+    private(set) var canUndoArrange = false
 
     // Widget builder (AI). A suggestion waits here until the user accepts or discards it.
     private(set) var widgetSuggestion: WidgetSuggestion?
@@ -928,6 +933,9 @@ final class AppModel {
         }
         widgets = items
         widgetStoryIDs = links
+        widgetController.locked = widgetsLocked
+        widgetController.hidden = widgetsHidden
+        widgetController.onUndoArrangeChange = { [weak self] available in self?.canUndoArrange = available }
         widgetController.sync(model: self, items: items)
     }
 
@@ -1002,6 +1010,29 @@ final class AppModel {
                 $0.y = point[1]
             }
         }
+    }
+
+    /// Lays the widgets on each display out in a grid from its top-right corner.
+    func arrangeWidgets() async {
+        widgetController.hidden = false
+        setWidgetsHidden(false)
+        await widgetController.arrange()
+    }
+
+    func undoArrangeWidgets() async {
+        await widgetController.undoArrange()
+    }
+
+    func setWidgetsLocked(_ locked: Bool) {
+        widgetsLocked = locked
+        UserDefaults.standard.set(locked, forKey: "widgets.locked")
+        widgetController.locked = locked
+    }
+
+    func setWidgetsHidden(_ hidden: Bool) {
+        widgetsHidden = hidden
+        UserDefaults.standard.set(hidden, forKey: "widgets.hidden")
+        widgetController.hidden = hidden
     }
 
     /// Shows a widget on every connected display, or only where the user put it.

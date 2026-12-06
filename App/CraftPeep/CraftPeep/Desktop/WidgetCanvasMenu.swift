@@ -1,0 +1,23 @@
+import SwiftUI
+
+/// The commands that act on all desktop widgets at once. The same items appear in a widget's right-click
+/// menu, the Widgets menu in the menu bar and the menu bar item's popover.
+struct WidgetCanvasMenu: View {
+    let model: AppModel
+
+    var body: some View {
+        Button("Arrange Widgets") { Task { await model.arrangeWidgets() } }
+            .disabled(model.widgets.isEmpty)
+        Button("Undo Arrange") { Task { await model.undoArrangeWidgets() } }
+            .disabled(!model.canUndoArrange)
+        Divider()
+        Toggle("Lock Widget Positions", isOn: Binding(
+            get: { model.widgetsLocked },
+            set: { model.setWidgetsLocked($0) }
+        ))
+        Button(model.widgetsHidden ? "Show All Widgets" : "Hide All Widgets") {
+            model.setWidgetsHidden(!model.widgetsHidden)
+        }
+        .disabled(model.widgets.isEmpty)
+    }
+}
