@@ -2,6 +2,13 @@
 
 Significant changes, newest first.
 
+## 0.6.3 — 6 December 2026
+
+### Changed
+
+- Widgets keep out of the space on the right of the main display where Finder puts desktop icons. Tidy Up, new widgets and widgets you drop stay out of it; widgets already there stay until you move them or tidy up. Choose how much space to keep clear in Settings → Widgets → Desktop icons; it is outlined on your desktop while you change it.
+- Tidy Up moves widgets that don't fit on a display to free space on your other displays, and says how many fitted nowhere instead of piling them on top of each other.
+
 ## 0.6.2 — 6 December 2026
 
 ### Changed
